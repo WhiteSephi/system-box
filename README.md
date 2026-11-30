@@ -39,7 +39,8 @@
 ### Windows (Empfohlen – ohne Python)
 
 1. Lade die aktuelle **`SystemBox.exe`** von den [GitHub Releases](https://github.com/WhiteSephi/system-box/releases/latest) herunter.
-2. Lege die Datei in einen beliebigen Ordner (z. B. `C:\Tools\SystemBox\`) und starte sie per Doppelklick.
+2. Lege die Datei in einen benutzerlokalen Ordner ohne Admin-Rechte (empfohlen: **`%LOCALAPPDATA%\Programs\SystemBox\`** oder z. B. `C:\Tools\SystemBox\`) und starte sie per Doppelklick.
+3. Spätere Updates lassen sich direkt über **Einstellungen → Über → Nach Updates suchen** per Klick (SHA256-verifiziert) einspielen.
 
 > **Hinweis zu Windows SmartScreen:** Da `SystemBox.exe` ein unsigniertes Open-Source-Binary ist, zeigt Windows beim allerersten Start eventuell eine SmartScreen-Meldung (*„Der PC wurde geschützt“*). Klicke auf **Weitere Informationen → Trotzdem ausführen**.
 > Optional kannst du die Integrität vorab gegen die `SHA256SUMS.txt` aus dem Release prüfen:
@@ -106,8 +107,8 @@ cp .env.example .env
 
 ## 🔒 Datenschutz & Sicherheit
 
-- **100 % lokal & keine Telemetrie:** SystemBox erfasst alle Hardware-, Uhrzeit- und Speicherdaten ausschließlich lokal auf deinem Rechner. Es gibt keinerlei automatische Updates-Checks, Telemetrie oder Hintergrundverbindungen ins Internet.
-- **Externe Links nur auf manuellen Klick:** Ausgehende Links werden ausschließlich nach ausdrücklichem Klick im *Über*-Tab geöffnet (`GitHub`, `Releases`, `Fehler melden`).
+- **100 % lokal & keine Telemetrie:** SystemBox erfasst alle Hardware-, Uhrzeit- und Speicherdaten ausschließlich lokal auf deinem Rechner. Es gibt keinerlei automatische Update-Checks, Telemetrie oder Hintergrundverbindungen ins Internet.
+- **Externe Verbindungen nur auf manuellen Klick:** Ausgehende Links (`GitHub`, `Releases`, `Fehler melden`) sowie der optionale Update-Check (`Nach Updates suchen` gegen `api.github.com` / `github.com` mit zwingender `SHA256SUMS.txt`-Prüfung) werden ausschließlich nach ausdrücklichem Klick im *Über*-Tab ausgeführt.
 - **Datensparsames Logging & Fehlerberichte:** Das optionale Debug-Logging (`logs/systembox.log`, max. `3 × 1 MB`) sowie der Fehlerbericht-Assistent unter `Einstellungen → Über → Fehler melden` maskieren automatisch Benutzerpfade (`~`), private/nicht-standardmäßige IPv4-Adressen (`<IP>`) und Parameter wie Passwörter/Tokens (`***`) und zeigen dir den vollständigen Text vor dem Öffnen als Vorschau.
 - **Gehärtete Persistenz & Multi-Instance-Schutz:** Konfigurationsdateien werden strikt typgeprüft (`AppConfig`), gegen QSS-Injection abgesichert und atomar geschrieben; unter Linux/KDE Plasma wird `~/.config/kwinrulesrc` über einen `flock`-Lock synchronisiert.
 
@@ -142,6 +143,7 @@ pyinstaller --clean --noconfirm SystemBox.spec
 │   ├── config.py               # Zentrale Konfiguration, Validierung & atomares Speichern
 │   ├── logger.py               # Rotating-File-Logging mit Privacy-Redaction & Diagnose
 │   ├── autostart.py            # Cross-Platform Autostart (Windows Registry, XDG, KWin)
+│   ├── updater.py              # Manueller GitHub-Releases-Updater mit SHA256-Verifizierung
 │   ├── themes.py               # Kuratierte Farb-Themes
 │   ├── sensors/                # Plattformübergreifendes Sensor-Provider-Pattern
 │   │   ├── models.py           # Datenmodelle (GpuSample, CpuSystemSample, DiskSpaceInfo)
@@ -173,6 +175,7 @@ pyinstaller --clean --noconfirm SystemBox.spec
 │   ├── test_sensors.py         # Multi-GPU-Auswahl, sysfs/hwmon & Fehlerresilienz
 │   ├── test_settings_and_app.py# SettingsDialog, Tabs, Kontextmenü, Tray & Disk-I/O
 │   ├── test_storage.py         # Btrfs-Deduplizierung, Laufwerksfilter & StorageWidget
+│   ├── test_updater.py         # Update-Check, SHA256-Verifizierung & Archiv-/EXE-Swap-Schutz
 │   ├── test_visualizers.py     # Alle Visualizer-Modi, Grid-Skalierung & Settings
 │   └── test_widgets.py         # Skalierung, Edge-Snapping, Warn-Badges & X11-Hooks
 ├── SystemBox.spec              # PyInstaller-Build-Konfiguration für Standalone-Binaries

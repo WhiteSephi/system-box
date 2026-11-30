@@ -6,7 +6,7 @@ from collections.abc import Callable
 import platform
 import sys
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, QUrl, qVersion
+from PySide6.QtCore import QObject, QPoint, QRect, QSize, Qt, QThread, QTimer, QUrl, Signal, qVersion
 from PySide6.QtGui import QCloseEvent, QDesktopServices, QHideEvent, QIcon, QPalette
 from PySide6.QtWidgets import (
     QApplication,
@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
 
 from src import __version__
 from src.autostart import is_autostart_enabled, set_autostart
-from src.config import AppConfig
+from src.config import AppConfig, get_app_dir
 from src.logger import (
     build_github_issue_url,
     collect_diagnostics_report,
@@ -48,6 +48,57 @@ from src.themes import THEMES
 from src.ui.color_picker import ColorButton
 from src.ui.icons import create_ui_icon
 from src.ui.tray import create_systembox_icon
+from src.updater import (
+    UpdateError,
+    UpdateInfo,
+    can_self_update,
+    check_for_update,
+    perform_update,
+)
+
+
+class _UpdateCheckWorker(QObject):
+    """Background worker that queries GitHub Releases without blocking the UI."""
+
+    finished = Signal(object)
+    failed = Signal(str)
+
+    def run(self) -> None:
+        try:
+            info = check_for_update(__version__)
+        except UpdateError as exc:
+            self.failed.emit(str(exc))
+            return
+        except Exception as exc:
+            self.failed.emit(f"Unerwarteter Fehler bei der Update-Prüfung: {exc}")
+            return
+        self.finished.emit(info)
+
+
+class _UpdateApplyWorker(QObject):
+    """Background worker that downloads, verifies SHA256, and stages/applies the update."""
+
+    progress = Signal(str, int, int)
+    finished = Signal()
+    failed = Signal(str)
+
+    def __init__(self, info: UpdateInfo) -> None:
+        super().__init__()
+        self._info = info
+
+    def run(self) -> None:
+        try:
+            perform_update(
+                self._info,
+                progress_cb=lambda stage, done, total: self.progress.emit(stage, done, total),
+            )
+        except UpdateError as exc:
+            self.failed.emit(str(exc))
+            return
+        except Exception as exc:
+            self.failed.emit(f"Update fehlgeschlagen: {exc}")
+            return
+        self.finished.emit()
 
 
 class SettingsDialog(QDialog):
@@ -78,6 +129,7 @@ class SettingsDialog(QDialog):
         initial_tab: str = "",
         disks: list[str | tuple[str, str]] | None = None,
         storage_disks: list[DiskSpaceInfo] | None = None,
+        on_request_quit: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.config = config
@@ -93,6 +145,10 @@ class SettingsDialog(QDialog):
         )
         self._storage_drive_checks: dict[str, QCheckBox] = {}
         self._on_apply = on_apply
+        self._on_request_quit = on_request_quit
+        self._latest_update_info: UpdateInfo | None = None
+        self._update_thread: QThread | None = None
+        self._update_worker: QObject | None = None
 
         self.setWindowTitle("SystemBox Einstellungen")
         self.setWindowIcon(create_systembox_icon(self.config.primary_color))
@@ -143,6 +199,7 @@ class SettingsDialog(QDialog):
         self.config.settings_height = self.height()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
+        self._cleanup_update_thread()
         self._save_geometry_to_config()
         self.config.save()
         super().closeEvent(event)
@@ -280,8 +337,8 @@ class SettingsDialog(QDialog):
         )
         layout.addWidget(grp_poll)
 
-        # Diagnose & Protokollierung (analog TrafficBox)
-        grp_diag = QGroupBox("Diagnose && Protokollierung")
+        # Diagnose & Ordner (analog TrafficBox)
+        grp_diag = QGroupBox("Diagnose && Ordner")
         diag_layout = QVBoxLayout(grp_diag)
         diag_layout.setContentsMargins(10, 10, 10, 10)
         diag_layout.setSpacing(6)
@@ -296,14 +353,24 @@ class SettingsDialog(QDialog):
 
         diag_btn_row = QHBoxLayout()
         diag_btn_row.setSpacing(8)
-        self.btn_open_logs = QPushButton("📂 Log-Ordner öffnen")
+        self.btn_open_app_dir = QPushButton("📂 Programmordner")
+        self.btn_open_app_dir.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._set_tooltip(
+            self.btn_open_app_dir,
+            f"Öffnet das aktuelle Programmverzeichnis im Dateimanager ({get_app_dir()}).",
+        )
+        self.btn_open_app_dir.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(get_app_dir())))
+        )
+
+        self.btn_open_logs = QPushButton("📂 Log-Ordner")
         self.btn_open_logs.setCursor(Qt.CursorShape.PointingHandCursor)
         self._set_tooltip(self.btn_open_logs, "Öffnet das Verzeichnis mit der lokalen Log-Datei.")
         self.btn_open_logs.clicked.connect(
             lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(get_log_dir())))
         )
 
-        self.btn_copy_diag = QPushButton("📋 Diagnose-Bericht kopieren")
+        self.btn_copy_diag = QPushButton("📋 Diagnose-Bericht")
         self.btn_copy_diag.setCursor(Qt.CursorShape.PointingHandCursor)
         self._set_tooltip(
             self.btn_copy_diag,
@@ -311,8 +378,10 @@ class SettingsDialog(QDialog):
         )
         self.btn_copy_diag.clicked.connect(self._copy_diagnostics_to_clipboard)
 
+        diag_btn_row.addWidget(self.btn_open_app_dir)
         diag_btn_row.addWidget(self.btn_open_logs)
         diag_btn_row.addWidget(self.btn_copy_diag)
+        diag_btn_row.addStretch(1)
         diag_layout.addLayout(diag_btn_row)
         layout.addWidget(grp_diag)
 
@@ -970,7 +1039,46 @@ class SettingsDialog(QDialog):
         hero_vlayout.addLayout(links_grid)
         about_layout.addWidget(hero_group)
 
-        # 2. System-Diagnose & Rechtliches Group
+        # 2. Software-Update Group
+        update_group = QGroupBox("Software-Update")
+        update_layout = QVBoxLayout(update_group)
+        update_layout.setContentsMargins(12, 10, 12, 10)
+        update_layout.setSpacing(6)
+
+        update_btn_row = QHBoxLayout()
+        update_btn_row.setSpacing(8)
+        self.btn_check_update = QPushButton("🔄 Nach Updates suchen")
+        self.btn_check_update.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._set_tooltip(
+            self.btn_check_update,
+            "Prüft manuell auf GitHub Releases, ob eine neuere Version vorliegt.",
+        )
+        self.btn_check_update.clicked.connect(self._on_check_update_clicked)
+
+        self.btn_install_update = QPushButton("⬇ Jetzt aktualisieren && neu starten")
+        self.btn_install_update.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_install_update.setVisible(False)
+        self._set_tooltip(
+            self.btn_install_update,
+            "Lädt das Update herunter, prüft die SHA256-Signatur und startet SystemBox neu.",
+        )
+        self.btn_install_update.clicked.connect(self._on_install_update_clicked)
+
+        update_btn_row.addWidget(self.btn_check_update)
+        update_btn_row.addWidget(self.btn_install_update)
+        update_btn_row.addStretch(1)
+        update_layout.addLayout(update_btn_row)
+
+        self.lbl_update_status = QLabel(
+            "Prüfung erfolgt nur manuell auf Klick (GitHub Releases)."
+        )
+        self.lbl_update_status.setWordWrap(True)
+        self.lbl_update_status.setStyleSheet("color: #8E9297; font-size: 8.5pt;")
+        update_layout.addWidget(self.lbl_update_status)
+
+        about_layout.addWidget(update_group)
+
+        # 3. System-Diagnose & Rechtliches Group
         info_group = QGroupBox("System-Diagnose && Rechtliches")
         info_vlayout = QVBoxLayout(info_group)
         info_vlayout.setContentsMargins(12, 10, 12, 10)
@@ -1337,3 +1445,152 @@ class SettingsDialog(QDialog):
                 "Da der Log-Ausschnitt sehr lang war, wurde der vollständige Diagnose-Bericht "
                 "zusätzlich in die Zwischenablage kopiert (auf GitHub mit Strg+V einfügbar).",
             )
+
+    def _cleanup_update_thread(self) -> None:
+        """Stop and detach any running background update thread cleanly."""
+        if self._update_thread is not None:
+            if self._update_thread.isRunning():
+                self._update_thread.quit()
+                self._update_thread.wait(1500)
+            self._update_thread = None
+            self._update_worker = None
+
+    def _on_check_update_clicked(self) -> None:
+        """Start a non-blocking GitHub Release check on the 'Über' tab."""
+        if self._update_thread is not None and self._update_thread.isRunning():
+            return
+
+        self.btn_check_update.setEnabled(False)
+        self.btn_install_update.setVisible(False)
+        self.lbl_update_status.setText("Suche auf GitHub nach neuer Version...")
+        self.lbl_update_status.setStyleSheet("color: #CCCCCC; font-size: 8.5pt;")
+
+        thread = QThread(self)
+        worker = _UpdateCheckWorker()
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.finished.connect(self._on_check_update_finished)
+        worker.failed.connect(self._on_check_update_failed)
+        worker.finished.connect(thread.quit)
+        worker.failed.connect(thread.quit)
+        thread.finished.connect(worker.deleteLater)
+        thread.finished.connect(thread.deleteLater)
+        thread.finished.connect(self._on_update_thread_finished)
+        self._update_thread = thread
+        self._update_worker = worker
+        thread.start()
+
+    def _on_update_thread_finished(self) -> None:
+        self._update_thread = None
+        self._update_worker = None
+
+    def _on_check_update_finished(self, info: UpdateInfo) -> None:
+        self.btn_check_update.setEnabled(True)
+        self._latest_update_info = info
+
+        if not info.is_update_available:
+            self.btn_install_update.setVisible(False)
+            self.lbl_update_status.setText(
+                f"✓ SystemBox v{info.current_version} ist auf dem neuesten Stand."
+            )
+            self.lbl_update_status.setStyleSheet("color: #00E676; font-size: 8.5pt;")
+            return
+
+        can_update, reason = can_self_update()
+        if can_update and info.asset_url and info.checksums_url:
+            self.lbl_update_status.setText(
+                f"Neue Version v{info.latest_version} verfügbar! "
+                f"(SHA256-verifiziertes Update für {info.asset_name} bereit.)"
+            )
+            self.lbl_update_status.setStyleSheet("color: #00E5FF; font-weight: bold; font-size: 8.5pt;")
+            self.btn_install_update.setVisible(True)
+            self.btn_install_update.setEnabled(True)
+        else:
+            self.btn_install_update.setVisible(False)
+            detail = reason or f"Kein passendes Release-Paket ({info.asset_name}) gefunden."
+            self.lbl_update_status.setText(
+                f"Neue Version v{info.latest_version} verfügbar — {detail} "
+                "Nutze oben 'Releases' für den manuellen Download."
+            )
+            self.lbl_update_status.setStyleSheet("color: #FFAB00; font-size: 8.5pt;")
+
+    def _on_check_update_failed(self, error_msg: str) -> None:
+        self.btn_check_update.setEnabled(True)
+        self.btn_install_update.setVisible(False)
+        self.lbl_update_status.setText(f"✕ {error_msg}")
+        self.lbl_update_status.setStyleSheet("color: #FF5252; font-size: 8.5pt;")
+
+    def _on_install_update_clicked(self) -> None:
+        """Confirm and run SHA256-verified download + self-update + restart."""
+        info = self._latest_update_info
+        if info is None or not info.is_update_available:
+            return
+        if self._update_thread is not None and self._update_thread.isRunning():
+            return
+
+        reply = QMessageBox.question(
+            self,
+            "Update installieren",
+            f"SystemBox v{info.latest_version} jetzt herunterladen, per SHA256 prüfen "
+            "und die Widgets automatisch neu starten?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        self.btn_check_update.setEnabled(False)
+        self.btn_install_update.setEnabled(False)
+        self.lbl_update_status.setText("Lade Prüfsummen herunter...")
+        self.lbl_update_status.setStyleSheet("color: #00E5FF; font-size: 8.5pt;")
+
+        thread = QThread(self)
+        worker = _UpdateApplyWorker(info)
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.progress.connect(self._on_update_progress)
+        worker.finished.connect(self._on_install_update_finished)
+        worker.failed.connect(self._on_install_update_failed)
+        worker.finished.connect(thread.quit)
+        worker.failed.connect(thread.quit)
+        thread.finished.connect(worker.deleteLater)
+        thread.finished.connect(thread.deleteLater)
+        thread.finished.connect(self._on_update_thread_finished)
+        self._update_thread = thread
+        self._update_worker = worker
+        thread.start()
+
+    def _on_update_progress(self, stage: str, done: int, total: int) -> None:
+        if stage == "checksums":
+            self.lbl_update_status.setText("Lade SHA256-Prüfsummen...")
+        elif stage == "download":
+            if total > 0:
+                pct = min(100, int(done * 100 / total))
+                mb_done = done / (1024 * 1024)
+                mb_total = total / (1024 * 1024)
+                self.lbl_update_status.setText(
+                    f"Lade Update herunter: {pct}% ({mb_done:.1f} / {mb_total:.1f} MB)..."
+                )
+            else:
+                mb_done = done / (1024 * 1024)
+                self.lbl_update_status.setText(f"Lade Update herunter ({mb_done:.1f} MB)...")
+        elif stage == "verify":
+            self.lbl_update_status.setText("Prüfe SHA256-Signatur...")
+        elif stage == "apply":
+            self.lbl_update_status.setText("Installiere Update und starte neu...")
+
+    def _on_install_update_finished(self) -> None:
+        self.lbl_update_status.setText("✓ Update bereit — SystemBox startet neu...")
+        self.lbl_update_status.setStyleSheet("color: #00E676; font-weight: bold; font-size: 8.5pt;")
+        self._save_geometry_to_config()
+        self.config.save()
+        self.close()
+        quit_cb = self._on_request_quit or QApplication.quit
+        QTimer.singleShot(150, quit_cb)
+
+    def _on_install_update_failed(self, error_msg: str) -> None:
+        self.btn_check_update.setEnabled(True)
+        self.btn_install_update.setEnabled(True)
+        self.lbl_update_status.setText(f"✕ {error_msg}")
+        self.lbl_update_status.setStyleSheet("color: #FF5252; font-size: 8.5pt;")
+        QMessageBox.warning(self, "Update fehlgeschlagen", error_msg)

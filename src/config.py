@@ -90,12 +90,16 @@ def _log_warn(msg: str) -> None:
             pass
 
 
+def get_app_dir() -> Path:
+    """Return the application root directory (EXE folder when frozen, project root otherwise)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
 def get_config_dir() -> Path:
     """Return platform-specific configuration directory with portable local/ fallback."""
-    if getattr(sys, "frozen", False):
-        base_root = Path(sys.executable).resolve().parent
-    else:
-        base_root = Path(__file__).resolve().parent.parent
+    base_root = get_app_dir()
     local_dir = base_root / "local"
     if (local_dir / "config.json").is_file():
         return local_dir

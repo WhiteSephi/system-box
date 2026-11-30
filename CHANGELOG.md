@@ -4,6 +4,16 @@ Alle relevanten Änderungen an diesem Projekt werden in dieser Datei dokumentier
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.1.0] - 2026-11-30
+### Added
+- **Self-Update-Mechanismus (`src/updater.py` & „Über“-Tab):**
+  - Manueller Button **„Nach Updates suchen“** auf der „Über“-Seite (fragt nur auf Klick die GitHub-Releases-API ab) inklusive **„Jetzt aktualisieren & neu starten“**.
+  - Lädt unter Windows `SystemBox.exe` und unter Linux `SystemBox-linux-src.tar.gz` herunter, verifiziert zwingend die `SHA256SUMS.txt`-Prüfsumme und ersetzt die Dateien mit anschließendem automatischem Neustart (Git-Entwicklerverzeichnisse werden automatisch geschützt).
+- **Programmverzeichnis & Windows-Metadaten:**
+  - Neuer Button **„Programmordner“** im Tab **Allgemein** (*Diagnose & Ordner*) zum schnellen Öffnen des aktuellen Installationsordners (`get_app_dir()`).
+  - Eingebettete Windows-Versionsinformationen (`VSVersionInfo`) in `SystemBox.exe` (sichtbar unter *Eigenschaften → Details*).
+  - Release-Workflow (`.github/workflows/release.yml`) erzeugt zusätzlich `SystemBox-linux-src.tar.gz` inklusive SHA256-Prüfsumme.
+
 ## [1.0.0] - 2026-11-25
 ### Added
 - **4 frei verschieb- und skalierbare Live-Desktop-Widgets:**

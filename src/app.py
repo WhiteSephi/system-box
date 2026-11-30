@@ -166,6 +166,7 @@ class SystemBoxApp(QObject):
             on_apply=self.apply_all_configs,
             initial_tab=tab_key,
             disks=self.sensor_manager.list_disk_choices(),
+            on_request_quit=self.quit_application,
         )
         self._settings_dlg.show()
         self._settings_dlg.raise_()
