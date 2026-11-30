@@ -24,6 +24,7 @@ from src.updater import (
     WINDOWS_ASSET_NAME,
     UpdateError,
     UpdateInfo,
+    _clean_subprocess_env,
     _safe_extract_tar_gz,
     apply_linux_update,
     can_self_update,
@@ -230,15 +231,33 @@ def test_prepare_windows_update_creates_new_and_script(tmp_path: Path) -> None:
     target_exe = tmp_path / "SystemBox.exe"
     target_exe.write_bytes(b"old-exe")
 
-    script_path = prepare_and_apply_windows_update(dl_exe, target_exe, pid=999999, spawn=False)
+    script_path = prepare_and_apply_windows_update(
+        dl_exe, target_exe, pid=999999, parent_pid=888888, spawn=False
+    )
     try:
+        assert script_path.suffix == ".ps1"
         assert target_exe.with_name("SystemBox.exe.new").is_file()
         assert script_path.is_file()
-        script_text = script_path.read_text(encoding="utf-8")
+        script_text = script_path.read_text(encoding="utf-8-sig")
         assert "SystemBox.exe.new" in script_text
         assert "999999" in script_text
+        assert "888888" in script_text
+        assert "Start-Process" in script_text
     finally:
         script_path.unlink(missing_ok=True)
+
+
+def test_clean_subprocess_env_strips_pyinstaller_vars(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("_PYI_ARCHIVE_FILE", "C:/temp/app.exe")
+    monkeypatch.setenv("_MEIPASS2", "C:/temp/_MEI123")
+    monkeypatch.setenv("PYINSTALLER_RESET_ENVIRONMENT", "1")
+    monkeypatch.setenv("SYSTEMBOX_TEST_KEEP", "ok")
+
+    cleaned = _clean_subprocess_env()
+    assert "_PYI_ARCHIVE_FILE" not in cleaned
+    assert "_MEIPASS2" not in cleaned
+    assert "PYINSTALLER_RESET_ENVIRONMENT" not in cleaned
+    assert cleaned["SYSTEMBOX_TEST_KEEP"] == "ok"
 
 
 def test_perform_update_fails_closed_on_hash_mismatch(tmp_path: Path) -> None:
@@ -284,6 +303,7 @@ def test_settings_dialog_update_controls_and_states() -> None:
     assert hasattr(dlg, "btn_install_update")
     assert hasattr(dlg, "lbl_update_status")
     assert dlg.btn_install_update.isHidden()
+    assert dlg.lbl_update_status.isHidden()
 
     # 1. Up-to-date
     up_to_date = UpdateInfo(
@@ -299,6 +319,7 @@ def test_settings_dialog_update_controls_and_states() -> None:
     )
     dlg._on_check_update_finished(up_to_date)
     assert dlg.btn_install_update.isHidden()
+    assert not dlg.lbl_update_status.isHidden()
     assert "neuesten Stand" in dlg.lbl_update_status.text()
 
     # 2. Update available and self-update allowed

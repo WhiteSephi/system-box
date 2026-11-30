@@ -1069,10 +1069,9 @@ class SettingsDialog(QDialog):
         update_btn_row.addStretch(1)
         update_layout.addLayout(update_btn_row)
 
-        self.lbl_update_status = QLabel(
-            "Prüfung erfolgt nur manuell auf Klick (GitHub Releases)."
-        )
+        self.lbl_update_status = QLabel("")
         self.lbl_update_status.setWordWrap(True)
+        self.lbl_update_status.setVisible(False)
         self.lbl_update_status.setStyleSheet("color: #8E9297; font-size: 8.5pt;")
         update_layout.addWidget(self.lbl_update_status)
 
@@ -1462,6 +1461,7 @@ class SettingsDialog(QDialog):
 
         self.btn_check_update.setEnabled(False)
         self.btn_install_update.setVisible(False)
+        self.lbl_update_status.setVisible(True)
         self.lbl_update_status.setText("Suche auf GitHub nach neuer Version...")
         self.lbl_update_status.setStyleSheet("color: #CCCCCC; font-size: 8.5pt;")
 
@@ -1486,6 +1486,7 @@ class SettingsDialog(QDialog):
 
     def _on_check_update_finished(self, info: UpdateInfo) -> None:
         self.btn_check_update.setEnabled(True)
+        self.lbl_update_status.setVisible(True)
         self._latest_update_info = info
 
         if not info.is_update_available:
@@ -1499,8 +1500,7 @@ class SettingsDialog(QDialog):
         can_update, reason = can_self_update()
         if can_update and info.asset_url and info.checksums_url:
             self.lbl_update_status.setText(
-                f"Neue Version v{info.latest_version} verfügbar! "
-                f"(SHA256-verifiziertes Update für {info.asset_name} bereit.)"
+                f"Neue Version v{info.latest_version} verfügbar!"
             )
             self.lbl_update_status.setStyleSheet("color: #00E5FF; font-weight: bold; font-size: 8.5pt;")
             self.btn_install_update.setVisible(True)
@@ -1517,6 +1517,7 @@ class SettingsDialog(QDialog):
     def _on_check_update_failed(self, error_msg: str) -> None:
         self.btn_check_update.setEnabled(True)
         self.btn_install_update.setVisible(False)
+        self.lbl_update_status.setVisible(True)
         self.lbl_update_status.setText(f"✕ {error_msg}")
         self.lbl_update_status.setStyleSheet("color: #FF5252; font-size: 8.5pt;")
 
@@ -1528,19 +1529,22 @@ class SettingsDialog(QDialog):
         if self._update_thread is not None and self._update_thread.isRunning():
             return
 
-        reply = QMessageBox.question(
-            self,
-            "Update installieren",
-            f"SystemBox v{info.latest_version} jetzt herunterladen, per SHA256 prüfen "
-            "und die Widgets automatisch neu starten?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.Yes,
+        confirm_box = QMessageBox(self)
+        confirm_box.setIcon(QMessageBox.Icon.Question)
+        confirm_box.setWindowTitle("Update installieren")
+        confirm_box.setText(
+            f"SystemBox v{info.latest_version} jetzt herunterladen und die Widgets automatisch neu starten?"
         )
-        if reply != QMessageBox.StandardButton.Yes:
+        btn_yes = confirm_box.addButton("Ja, aktualisieren", QMessageBox.ButtonRole.YesRole)
+        confirm_box.addButton("Abbrechen", QMessageBox.ButtonRole.NoRole)
+        confirm_box.setDefaultButton(btn_yes)
+        confirm_box.exec()
+        if confirm_box.clickedButton() is not btn_yes:
             return
 
         self.btn_check_update.setEnabled(False)
         self.btn_install_update.setEnabled(False)
+        self.lbl_update_status.setVisible(True)
         self.lbl_update_status.setText("Lade Prüfsummen herunter...")
         self.lbl_update_status.setStyleSheet("color: #00E5FF; font-size: 8.5pt;")
 
@@ -1580,17 +1584,19 @@ class SettingsDialog(QDialog):
             self.lbl_update_status.setText("Installiere Update und starte neu...")
 
     def _on_install_update_finished(self) -> None:
+        self.lbl_update_status.setVisible(True)
         self.lbl_update_status.setText("✓ Update bereit — SystemBox startet neu...")
         self.lbl_update_status.setStyleSheet("color: #00E676; font-weight: bold; font-size: 8.5pt;")
         self._save_geometry_to_config()
         self.config.save()
-        self.close()
+        self.hide()
         quit_cb = self._on_request_quit or QApplication.quit
         QTimer.singleShot(150, quit_cb)
 
     def _on_install_update_failed(self, error_msg: str) -> None:
         self.btn_check_update.setEnabled(True)
         self.btn_install_update.setEnabled(True)
+        self.lbl_update_status.setVisible(True)
         self.lbl_update_status.setText(f"✕ {error_msg}")
         self.lbl_update_status.setStyleSheet("color: #FF5252; font-size: 8.5pt;")
         QMessageBox.warning(self, "Update fehlgeschlagen", error_msg)
