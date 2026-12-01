@@ -92,12 +92,22 @@ def test_sync_kwin_skip_taskbar_rule_preserves_existing(tmp_path: Path) -> None:
     assert "[TrafficBox-Position]" in updated
     assert "[SystemBox-Taskbar]" in updated
     assert updated.count("[SystemBox-Taskbar]") == 1
+    assert "title=^SystemBox [–-].*" in updated
+    assert "titlematch=3" in updated
     assert "wmclass=.*[Ss]ystem[Bb]ox.*" in updated
     assert "skiptaskbar=true" in updated
     assert "skiptaskbarrule=2" in updated
     assert "rules=TrafficBox-Position,SystemBox-Taskbar" in updated
     assert "Order=TrafficBox-Position,SystemBox-Taskbar" in updated
     assert "count=2" in updated
+
+    import re
+
+    title_re = re.compile(r"^SystemBox [–-].*")
+    for widget_title in ("SystemBox – Uhrzeit", "SystemBox – GPU", "SystemBox – System", "SystemBox – Datenträger"):
+        assert title_re.match(widget_title), f"Widget title must match KWin rule: {widget_title}"
+    for dialog_title in ("SystemBox Einstellungen", "Fehler auf GitHub melden", "Update installieren"):
+        assert not title_re.match(dialog_title), f"Dialog title must NOT match KWin rule: {dialog_title}"
 
 
 def test_sync_kwin_skip_taskbar_rule_does_not_clobber_on_read_error(tmp_path: Path) -> None:

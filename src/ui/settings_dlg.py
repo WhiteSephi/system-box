@@ -200,12 +200,14 @@ class SettingsDialog(QDialog):
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         self._cleanup_update_thread()
-        self._save_geometry_to_config()
+        if not self.isMinimized():
+            self._save_geometry_to_config()
         self.config.save()
         super().closeEvent(event)
 
     def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802
-        self._save_geometry_to_config()
+        if not event.spontaneous() and not self.isMinimized():
+            self._save_geometry_to_config()
         super().hideEvent(event)
 
     @staticmethod

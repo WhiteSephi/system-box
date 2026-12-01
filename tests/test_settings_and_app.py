@@ -305,3 +305,47 @@ def test_settings_dialog_about_tab_grid_and_narrow_resize() -> None:
     assert all(lbl.wordWrap() for lbl in info_labels)
 
     dlg.close()
+
+
+def test_settings_dialog_spontaneous_hide_does_not_overwrite_geometry() -> None:
+    from unittest.mock import patch
+    from PySide6.QtGui import QHideEvent
+
+    class _SpontaneousHideEvent(QHideEvent):
+        def spontaneous(self) -> bool:
+            return True
+
+    _ensure_qapp()
+    cfg = AppConfig(settings_pos_x=120, settings_pos_y=140, settings_width=640, settings_height=520)
+    cfg.save = lambda: None
+    dlg = SettingsDialog(cfg, [], lambda: None)
+
+    with patch.object(dlg, "_save_geometry_to_config") as mock_save:
+        dlg.hideEvent(_SpontaneousHideEvent())
+        mock_save.assert_not_called()
+
+    normal_ev = QHideEvent()
+    with patch.object(dlg, "isMinimized", return_value=True):
+        with patch.object(dlg, "_save_geometry_to_config") as mock_save:
+            dlg.hideEvent(normal_ev)
+            mock_save.assert_not_called()
+
+    dlg.close()
+
+
+def test_open_settings_restores_minimized_dialog() -> None:
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from src.app import SystemBoxApp
+
+    fake_dlg = MagicMock()
+    fake_dlg.isVisible.return_value = True
+    fake_dlg.isMinimized.return_value = True
+    dummy_app = SimpleNamespace(_settings_dlg=fake_dlg)
+
+    SystemBoxApp.open_settings(dummy_app, "about")
+
+    fake_dlg.select_tab.assert_called_once_with("about")
+    fake_dlg.showNormal.assert_called_once()
+    fake_dlg.raise_.assert_called_once()
+    fake_dlg.activateWindow.assert_called_once()

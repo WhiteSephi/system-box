@@ -156,6 +156,8 @@ class SystemBoxApp(QObject):
         if self._settings_dlg is not None and self._settings_dlg.isVisible():
             if tab_key:
                 self._settings_dlg.select_tab(tab_key)
+            if self._settings_dlg.isMinimized():
+                self._settings_dlg.showNormal()
             self._settings_dlg.raise_()
             self._settings_dlg.activateWindow()
             return

@@ -4,6 +4,14 @@ Alle relevanten Änderungen an diesem Projekt werden in dieser Datei dokumentier
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.1.1] - 2026-12-01
+### Fixed
+- **KDE Plasma KWin-Regel (`src/autostart.py`):** `[SystemBox-Taskbar]` auf den Fenstertitel-Präfix der Desktop-Widgets (`title=^SystemBox [–-].*`, `titlematch=3`) eingeschränkt, sodass Einstellungs-, Diagnose- und Update-Dialoge normal in der Taskleiste und in `Alt+Tab` sichtbar bleiben.
+- **Einstellungs-Dialog (`src/ui/settings_dlg.py`, `src/app.py`):** Spontane/minimierte `hideEvent()`- und `closeEvent()`-Aufrufe überschreiben nicht mehr die gespeicherte Fenstergeometrie; ein minimierter Einstellungs-Dialog wird beim erneuten Öffnen via `showNormal()` zuverlässig wiederhergestellt.
+
+### Changed
+- **Dokumentation (`README.md`):** Linux-Installationsanleitung auf den empfohlenen Standalone-Pfad `~/.local/share/systembox/` mit `SystemBox-linux-src.tar.gz` (für den In-App-Updater) und `pacman -S pyside6 python-psutil` aktualisiert.
+
 ## [1.1.0] - 2026-11-30
 ### Added
 - **Self-Update-Mechanismus (`src/updater.py` & „Über“-Tab):**

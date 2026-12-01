@@ -52,20 +52,24 @@
 
 ### Linux / CachyOS / Arch Linux (KDE Plasma)
 
-```bash
-git clone https://github.com/WhiteSephi/system-box.git
-cd system-box
+**Empfohlen für den Standalone-Betrieb mit In-App-Updater (`~/.local/share/systembox/`):**
 
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+1. Lade `SystemBox-linux-src.tar.gz` von den [GitHub Releases](https://github.com/WhiteSephi/system-box/releases/latest) herunter und entpacke das Archiv:
+   ```bash
+   mkdir -p ~/.local/share/systembox
+   tar -xzf ~/Downloads/SystemBox-linux-src.tar.gz -C ~/.local/share/systembox
+   cd ~/.local/share/systembox
 
-# Widget-Suite starten:
-chmod +x start_linux.sh
-./start_linux.sh
-```
+   # Abhängigkeiten über Systempakete installieren (empfohlen unter Arch / CachyOS / KDE Plasma):
+   sudo pacman -S pyside6 python-psutil
 
-*(Die `start_linux.sh` bevorzugt unter KDE Plasma automatisch XCB/XWayland, sodass Positionierung und automatische Taskleisten-Ausblendung zuverlässig greifen.)*
+   # Widget-Suite starten:
+   chmod +x start_linux.sh
+   ./start_linux.sh
+   ```
+2. Spätere Updates lassen sich direkt über **Einstellungen → Über → Nach Updates suchen** per Klick (SHA256-verifiziert) einspielen.
+
+*(Für **NVIDIA-GPUs** mit `nvidia-ml-py`, andere Distributionen oder eine isolierte Umgebung funktioniert ebenso `python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && ./start_linux.sh`. Für die Entwicklung direkt via Git: `git clone https://github.com/WhiteSephi/system-box.git` und Updates per `git pull`. Die `start_linux.sh` bevorzugt unter KDE Plasma automatisch XCB/XWayland, sodass Positionierung und automatische Taskleisten-Ausblendung zuverlässig greifen.)*
 
 ---
 

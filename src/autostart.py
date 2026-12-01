@@ -225,6 +225,8 @@ def sync_kwin_skip_taskbar_rule() -> bool:
     rule_section = (
         f"[{rule_name}]\n"
         "Description=SystemBox Hide from Taskbar\n"
+        "title=^SystemBox [–-].*\n"
+        "titlematch=3\n"
         "wmclass=.*[Ss]ystem[Bb]ox.*\n"
         "wmclassmatch=3\n"
         "wmclasscomplete=false\n"
