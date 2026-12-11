@@ -789,6 +789,12 @@ class SettingsDialog(QDialog):
         self.spn_storage_warn.setSuffix(" %")
 
         s_form.addRow("", self.chk_storage_free_first)
+        self.chk_storage_details = QCheckBox("Details unter Balken anzeigen")
+        self._set_tooltip(
+            self.chk_storage_details,
+            "Zeigt freien/belegten Speicher und Dateisystem unter dem Balken an. Ausblenden spart Höhe.",
+        )
+        s_form.addRow("", self.chk_storage_details)
         if is_linux:
             s_form.addRow("", self.chk_storage_dedup)
             s_form.addRow("", self.chk_storage_boot)
@@ -1221,6 +1227,7 @@ class SettingsDialog(QDialog):
         self.chk_clock_uptime.setChecked(self.config.clock_show_uptime)
         self.chk_clock_24h.setChecked(self.config.clock_24h)
         self.chk_storage_free_first.setChecked(self.config.storage_show_free_first)
+        self.chk_storage_details.setChecked(self.config.storage_show_details)
         self.chk_storage_dedup.setChecked(self.config.storage_deduplicate_devices)
         self.chk_storage_boot.setChecked(self.config.storage_show_boot)
         self.spn_storage_warn.setValue(self.config.storage_warn_percent)
@@ -1270,6 +1277,7 @@ class SettingsDialog(QDialog):
         self.config.clock_show_uptime = self.chk_clock_uptime.isChecked()
         self.config.clock_24h = self.chk_clock_24h.isChecked()
         self.config.storage_show_free_first = self.chk_storage_free_first.isChecked()
+        self.config.storage_show_details = self.chk_storage_details.isChecked()
         self.config.storage_deduplicate_devices = self.chk_storage_dedup.isChecked()
         self.config.storage_show_boot = self.chk_storage_boot.isChecked()
         self.config.storage_warn_percent = self.spn_storage_warn.value()
@@ -1333,6 +1341,7 @@ class SettingsDialog(QDialog):
         self.chk_clock_uptime.setChecked(defaults.clock_show_uptime)
         self.chk_clock_24h.setChecked(defaults.clock_24h)
         self.chk_storage_free_first.setChecked(defaults.storage_show_free_first)
+        self.chk_storage_details.setChecked(defaults.storage_show_details)
         self.chk_storage_dedup.setChecked(defaults.storage_deduplicate_devices)
         self.chk_storage_boot.setChecked(defaults.storage_show_boot)
         self.spn_storage_warn.setValue(defaults.storage_warn_percent)

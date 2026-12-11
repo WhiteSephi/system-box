@@ -219,6 +219,7 @@ class AppConfig:
     storage_warn_percent: int = 85
     storage_deduplicate_devices: bool = True
     storage_show_free_first: bool = True
+    storage_show_details: bool = True
     storage_show_boot: bool = False
     storage_hidden_mountpoints: list[str] = field(default_factory=list)
 
@@ -325,6 +326,7 @@ class AppConfig:
         self.storage_warn_percent = _safe_int(self.storage_warn_percent, 85, 50, 99)
         self.storage_deduplicate_devices = bool(self.storage_deduplicate_devices)
         self.storage_show_free_first = bool(self.storage_show_free_first)
+        self.storage_show_details = bool(self.storage_show_details)
         self.storage_show_boot = bool(self.storage_show_boot)
         if not isinstance(self.storage_hidden_mountpoints, list):
             self.storage_hidden_mountpoints = []

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QMouseEvent, QPainter
+from PySide6.QtCore import QPoint, QRectF, Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QMouseEvent, QPainter, QResizeEvent
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from src.config import AppConfig
@@ -41,7 +41,7 @@ class _DiskUsageBar(QWidget):
         self._percent = max(0.0, min(100.0, percent))
         self._fill_color = QColor(fill_color)
         self._track_color = QColor(track_color)
-        h = max(5, int(round(7.0 * ui_scale)))
+        h = max(4, int(round(6.0 * ui_scale)))
         self._radius = h / 2.0
         self.setFixedHeight(h)
         self.update()
@@ -66,20 +66,21 @@ class _DiskUsageBar(QWidget):
 
 
 class _DiskRowWidget(QFrame):
-    """Single drive/mountpoint Telemetry Card with drive pill, name, percentage, bar, and footer."""
+    """Single drive/mountpoint Telemetry Card with high-contrast pill, bar, and optional footer."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._mountpoint = ""
+        self._show_details = True
         self.setObjectName("telemetryCard")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
         self._lay = QVBoxLayout(self)
-        self._lay.setContentsMargins(8, 6, 8, 6)
-        self._lay.setSpacing(4)
+        self._lay.setContentsMargins(7, 4, 7, 4)
+        self._lay.setSpacing(2)
 
         top = QHBoxLayout()
-        top.setSpacing(6)
+        top.setSpacing(5)
         self.lbl_pill = QLabel("")
         self.lbl_name = QLabel("")
         self.lbl_name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -93,15 +94,17 @@ class _DiskRowWidget(QFrame):
         self.bar = _DiskUsageBar(self)
         self._lay.addWidget(self.bar)
 
-        foot = QHBoxLayout()
-        foot.setSpacing(6)
+        self._foot_box = QWidget(self)
+        self._foot_layout = QHBoxLayout(self._foot_box)
+        self._foot_layout.setContentsMargins(0, 0, 0, 0)
+        self._foot_layout.setSpacing(4)
         self.lbl_sub = QLabel("")
+        self.lbl_sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.lbl_meta = QLabel("")
         self.lbl_meta.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        foot.addWidget(self.lbl_sub)
-        foot.addStretch(1)
-        foot.addWidget(self.lbl_meta)
-        self._lay.addLayout(foot)
+        self._foot_layout.addWidget(self.lbl_sub, 1)
+        self._foot_layout.addWidget(self.lbl_meta)
+        self._lay.addWidget(self._foot_box)
 
     def update_item(
         self,
@@ -115,10 +118,12 @@ class _DiskRowWidget(QFrame):
         meta_font: QFont,
     ) -> None:
         sc = lambda px: max(1, int(round(px * ui_scale)))
-        self._lay.setContentsMargins(sc(8), sc(6), sc(8), sc(6))
-        self._lay.setSpacing(sc(4))
+        self._lay.setContentsMargins(sc(7), sc(4), sc(7), sc(4))
+        self._lay.setSpacing(sc(2))
+        self._foot_layout.setSpacing(sc(4))
 
         self._mountpoint = disk.mountpoint
+        self._show_details = bool(config.storage_show_details)
         is_warn = disk.percent >= config.storage_warn_percent
         accent = config.temp_color if is_warn else config.primary_color
         accent_col = QColor(accent)
@@ -137,11 +142,12 @@ class _DiskRowWidget(QFrame):
         )
 
         tag, name = _split_drive_pill_and_name(disk)
+        pill_fg = "#121212" if accent_col.lightness() > 180 else "#FFFFFF"
         self.lbl_pill.setFont(pill_font)
         self.lbl_pill.setStyleSheet(
-            f"color: {accent};"
-            f" background-color: rgba({accent_col.red()}, {accent_col.green()}, {accent_col.blue()}, 46);"
-            f" border: 1px solid rgba({accent_col.red()}, {accent_col.green()}, {accent_col.blue()}, 95);"
+            f"color: {pill_fg};"
+            f" background-color: rgba({accent_col.red()}, {accent_col.green()}, {accent_col.blue()}, 110);"
+            f" border: 1px solid {accent};"
             f" border-radius: {sc(4)}px;"
             f" padding: 1px {sc(6)}px;"
         )
@@ -164,41 +170,53 @@ class _DiskRowWidget(QFrame):
         total_txt = format_storage_size(disk.total_gb)
         if config.storage_show_free_first:
             free_txt = format_storage_size(disk.free_gb)
-            self.lbl_sub.setText(f"{free_txt} frei")
+            cap_txt = f"{free_txt} frei"
+            tip_cap = f"{free_txt} frei von {total_txt}"
         else:
             used_txt = format_storage_size(disk.used_gb)
-            self.lbl_sub.setText(f"{used_txt} belegt")
+            cap_txt = f"{used_txt} belegt"
+            tip_cap = f"{used_txt} / {total_txt} belegt"
+        self.lbl_sub.setText(cap_txt)
 
         self.lbl_meta.setFont(meta_font)
         self.lbl_meta.setStyleSheet(f"color: {config.muted_color};")
         self.lbl_meta.setText(f"{disk.fstype} · {total_txt}" if disk.fstype else f"von {total_txt}")
 
+        self._foot_box.setVisible(self._show_details)
+        self.update_footer_responsive()
+
         self.setToolTip(
-            f"{disk.label}\nGerät: {disk.device}\nTyp: {disk.fstype or 'unbekannt'}\nDoppelklick zum Öffnen"
+            f"{disk.label}\n{tip_cap} ({disk.fstype or 'unbekannt'})\nGerät: {disk.device}\nKlick zum Öffnen"
         )
 
-    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
-        if event.button() == Qt.MouseButton.LeftButton and self._mountpoint:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(self._mountpoint))
-            event.accept()
+    def update_footer_responsive(self, avail_w: int | None = None) -> None:
+        """Hide secondary metadata in footer when card width is very narrow."""
+        if not self._show_details:
+            self.lbl_meta.setVisible(False)
             return
-        super().mouseDoubleClickEvent(event)
+        m = self._lay.contentsMargins()
+        w = avail_w if avail_w is not None else max(1, self.width() - m.left() - m.right())
+        sub_w = self.lbl_sub.fontMetrics().horizontalAdvance(self.lbl_sub.text())
+        meta_w = self.lbl_meta.fontMetrics().horizontalAdvance(self.lbl_meta.text())
+        self.lbl_meta.setVisible(sub_w + meta_w + self._foot_layout.spacing() + 4 <= w)
 
 
 class StorageWidget(BaseDesktopWidget):
-    """Frameless storage capacity widget showing drives as Telemetry Cards."""
+    """Frameless storage capacity widget showing drives as compact Telemetry Cards."""
 
     def __init__(self, config: AppConfig) -> None:
         super().__init__("storage", "Datenträger", config)
         self._rows: list[_DiskRowWidget] = []
         self._last_disks: list[DiskSpaceInfo] = []
+        self._click_start_pos: QPoint | None = None
+        self._click_row: _DiskRowWidget | None = None
         self._build_ui()
         self.on_apply_config()
 
     def _build_ui(self) -> None:
         self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(10, 8, 10, 8)
-        self._layout.setSpacing(5)
+        self._layout.setContentsMargins(9, 7, 9, 7)
+        self._layout.setSpacing(4)
 
         hdr = QHBoxLayout()
         hdr.setSpacing(6)
@@ -218,7 +236,7 @@ class StorageWidget(BaseDesktopWidget):
         self._list_container = QWidget()
         self._list_layout = QVBoxLayout(self._list_container)
         self._list_layout.setContentsMargins(0, 1, 0, 1)
-        self._list_layout.setSpacing(6)
+        self._list_layout.setSpacing(4)
         self._list_layout.addStretch(1)
 
         self._scroll.setWidget(self._list_container)
@@ -228,11 +246,53 @@ class StorageWidget(BaseDesktopWidget):
         self.lbl_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._list_layout.insertWidget(0, self.lbl_empty)
 
+    def _find_disk_row_at(self, pos: QPoint) -> _DiskRowWidget | None:
+        """Return the _DiskRowWidget under widget-local pos, if any."""
+        w = self.childAt(pos)
+        while w is not None and w is not self:
+            if isinstance(w, _DiskRowWidget):
+                return w
+            w = w.parentWidget()
+        return None
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._click_start_pos = event.globalPosition().toPoint()
+            self._click_row = self._find_disk_row_at(event.position().toPoint())
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self._click_start_pos is not None:
+            delta = (event.globalPosition().toPoint() - self._click_start_pos).manhattanLength()
+            row = self._click_row
+            self._click_start_pos = None
+            self._click_row = None
+            if delta < 4 and row is not None and row._mountpoint:
+                QDesktopServices.openUrl(QUrl.fromLocalFile(row._mountpoint))
+                event.accept()
+                super().mouseReleaseEvent(event)
+                return
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self._find_disk_row_at(event.position().toPoint()) is not None:
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        m = self._layout.contentsMargins()
+        avail = max(1, self.width() - m.left() - m.right() - self.sc(16))
+        for row in self._rows:
+            if row.isVisible():
+                row.update_footer_responsive(avail)
+
     def on_apply_config(self) -> None:
         m = self.sc(9)
-        self._layout.setContentsMargins(m, self.sc(7), m, self.sc(7))
-        self._layout.setSpacing(self.sc(5))
-        self._list_layout.setSpacing(self.sc(6))
+        self._layout.setContentsMargins(m, self.sc(6), m, self.sc(6))
+        self._layout.setSpacing(self.sc(4))
+        self._list_layout.setSpacing(self.sc(4))
 
         title_font = self.make_font(8.5, bold=False)
         title_font.setWeight(QFont.Weight.DemiBold)
@@ -243,7 +303,7 @@ class StorageWidget(BaseDesktopWidget):
         self.lbl_empty.setFont(self.make_font(8.5))
         self.lbl_empty.setStyleSheet(f"color: {self.config.muted_color};")
 
-        self.setMinimumSize(self.sc(230), self.sc(120))
+        self.setMinimumSize(self.sc(150), self.sc(85))
         self._render_disks(self._last_disks)
 
     def update_snapshot(self, snapshot: SystemSnapshot) -> None:
@@ -262,10 +322,10 @@ class StorageWidget(BaseDesktopWidget):
             self._list_layout.insertWidget(self._list_layout.count() - 1, row)
             self._rows.append(row)
 
-        pill_font = self.make_font(8.5, bold=True)
+        pill_font = self.make_font(9.5, bold=True)
         name_font = self.make_font(9.0, bold=False)
         name_font.setWeight(QFont.Weight.DemiBold)
-        pct_font = self.make_font(12.5, bold=True)
+        pct_font = self.make_font(12.0, bold=True)
         sub_font = self.make_font(8.0, bold=False)
         meta_font = self.make_font(7.5, bold=False)
 

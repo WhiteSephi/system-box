@@ -4,6 +4,16 @@ Alle relevanten Änderungen an diesem Projekt werden in dieser Datei dokumentier
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.2.2] - 2026-12-11
+### Added
+- **Optionale Detailzeile im Datenträger-Widget (`src/ui/storage_widget.py`, `src/ui/settings_dlg.py`, `src/config.py`):** Neue Option **„Details unter Balken anzeigen“** (`storage_show_details`) in den Datenträger-Einstellungen, um die Textzeile unter dem Fortschrittsbalken für maximale Kompaktheit auszublenden.
+
+### Changed
+- **Datenträger-Widget Kompaktheit, Pill-Kontrast & Einfachklick (`src/ui/storage_widget.py`):**
+  - Mindestbreite auf `150 px` reduziert (inkl. automatischem Ausblenden der Dateisystem-Metadaten bei sehr schmalen Karten).
+  - Laufwerks-Pills (`C:`, `/`, …) auf `9.5 pt bold` vergrößert und mit kontraststarker weißer bzw. dunkler Schrift auf kräftigerem Pill-Hintergrund versehen.
+  - Kompaktere Kartenhöhe und direktes Öffnen im Dateimanager per **Einfachklick** auf ein Laufwerk (Drag & Drop bleibt weiterhin erhalten).
+
 ## [1.2.1] - 2026-12-11
 ### Fixed
 - **Dynamische Mindestbreite (`src/ui/gpu_widget.py`, `src/ui/cpu_widget.py`):** Mindestbreite von GPU- und CPU-Widget wird jetzt aus den tatsächlichen Schriftmetriken (`fontMetrics()`) und Pill-Breiten berechnet, sodass Hero-Werte auch unter `offscreen`-Rendering und abweichenden Systemschriften niemals abgeschnitten werden.

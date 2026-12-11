@@ -3,6 +3,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
 from src.config import AppConfig
@@ -114,6 +116,53 @@ def test_storage_widget_renders_and_warns() -> None:
     w.on_apply_config()
     assert not w._rows[0].isHidden()
     assert w._rows[1].isHidden()
+
+    # Toggle storage_show_details off and test narrow minimum width (150px)
+    w.show()
+    cfg.storage_show_details = False
+    w.on_apply_config()
+    assert not w._rows[0]._foot_box.isVisibleTo(w)
+    w.resize(w.minimumSize())
+    assert w.width() == w.sc(150)
+
+    # Single-click on a drive row opens Explorer; drag does not
+    row_center = w._rows[0].mapTo(w, QPoint(w._rows[0].width() // 2, w._rows[0].height() // 2))
+    with patch("src.ui.storage_widget.QDesktopServices.openUrl") as mock_open:
+        press = QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            QPointF(row_center),
+            QPointF(row_center),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        release = QMouseEvent(
+            QMouseEvent.Type.MouseButtonRelease,
+            QPointF(row_center),
+            QPointF(row_center),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        w.mousePressEvent(press)
+        w.mouseReleaseEvent(release)
+        mock_open.assert_called_once()
+
+        mock_open.reset_mock()
+        drag_end = QPointF(row_center.x() + 20, row_center.y())
+        w.mousePressEvent(press)
+        w.mouseReleaseEvent(
+            QMouseEvent(
+                QMouseEvent.Type.MouseButtonRelease,
+                drag_end,
+                drag_end,
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+        )
+        mock_open.assert_not_called()
+
     w.close()
 
 
