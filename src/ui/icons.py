@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 
 
 def create_ui_icon(
@@ -59,6 +59,70 @@ def create_ui_icon(
         gh.cubicTo(23.5, 5.65, 18.35, 0.5, 12.0, 0.5)
         gh.closeSubpath()
         painter.drawPath(gh)
+
+    painter.end()
+    return pix
+
+
+def create_header_icon(
+    kind: str,
+    primary: str | QColor,
+    accent: str | QColor,
+    size: int = 16,
+) -> QPixmap:
+    """Render a crisp two-tone vector header icon ('gpu', 'cpu', or 'storage')."""
+    prim = QColor(primary) if isinstance(primary, str) else primary
+    acc = QColor(accent) if isinstance(accent, str) else accent
+    pix = QPixmap(size, size)
+    pix.fill(Qt.GlobalColor.transparent)
+
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.scale(size / 24.0, size / 24.0)
+
+    if kind == "gpu":
+        # GPU shroud + PCIe connector + dual-tone fan ring
+        painter.setPen(QPen(prim, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(QRectF(2.5, 5.5, 19.0, 12.0), 2.5, 2.5)
+        painter.drawLine(QPointF(6.5, 17.5), QPointF(6.5, 20.0))
+        painter.drawLine(QPointF(10.5, 17.5), QPointF(10.5, 20.0))
+        painter.drawLine(QPointF(14.5, 17.5), QPointF(14.5, 20.0))
+
+        painter.setPen(QPen(acc, 1.6))
+        painter.drawEllipse(QPointF(9.5, 11.5), 3.3, 3.3)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(acc)
+        painter.drawEllipse(QPointF(9.5, 11.5), 1.2, 1.2)
+        painter.drawRoundedRect(QRectF(15.2, 8.8, 3.8, 1.7), 0.7, 0.7)
+        painter.drawRoundedRect(QRectF(15.2, 12.2, 3.8, 1.7), 0.7, 0.7)
+
+    elif kind == "cpu":
+        # CPU package + pins on all 4 sides + accent die core
+        painter.setPen(QPen(prim, 1.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        for offset in (8.0, 12.0, 16.0):
+            painter.drawLine(QPointF(offset, 2.2), QPointF(offset, 5.0))
+            painter.drawLine(QPointF(offset, 19.0), QPointF(offset, 21.8))
+            painter.drawLine(QPointF(2.2, offset), QPointF(5.0, offset))
+            painter.drawLine(QPointF(19.0, offset), QPointF(21.8, offset))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(QRectF(5.2, 5.2, 13.6, 13.6), 2.2, 2.2)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(acc)
+        painter.drawRoundedRect(QRectF(8.6, 8.6, 6.8, 6.8), 1.2, 1.2)
+
+    elif kind == "storage":
+        # Drive / SSD enclosure + slot divider + status LED
+        painter.setPen(QPen(prim, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(QRectF(3.5, 4.0, 17.0, 16.0), 2.8, 2.8)
+        painter.drawLine(QPointF(4.2, 13.5), QPointF(19.8, 13.5))
+        painter.drawLine(QPointF(7.0, 16.8), QPointF(12.0, 16.8))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(acc)
+        painter.drawEllipse(QPointF(16.5, 16.8), 1.5, 1.5)
 
     painter.end()
     return pix

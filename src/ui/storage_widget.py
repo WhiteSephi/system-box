@@ -10,6 +10,7 @@ from src.config import AppConfig
 from src.sensors.disk_space import format_storage_size
 from src.sensors.models import DiskSpaceInfo, SystemSnapshot
 from src.ui.base_widget import BaseDesktopWidget
+from src.ui.icons import create_header_icon
 
 
 def _split_drive_pill_and_name(disk: DiskSpaceInfo) -> tuple[str, str]:
@@ -220,9 +221,12 @@ class StorageWidget(BaseDesktopWidget):
 
         hdr = QHBoxLayout()
         hdr.setSpacing(6)
+        self.lbl_hdr_icon = QLabel()
+        self.lbl_hdr_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_title = QLabel("Datenträger")
         self.lbl_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.btn_settings = self.create_gear_button()
+        hdr.addWidget(self.lbl_hdr_icon)
         hdr.addWidget(self.lbl_title, 1)
         hdr.addWidget(self.btn_settings)
         self._layout.addLayout(hdr)
@@ -294,10 +298,13 @@ class StorageWidget(BaseDesktopWidget):
         self._layout.setSpacing(self.sc(4))
         self._list_layout.setSpacing(self.sc(4))
 
-        title_font = self.make_font(8.5, bold=False)
-        title_font.setWeight(QFont.Weight.DemiBold)
-        self.lbl_title.setFont(title_font)
-        self.lbl_title.setStyleSheet(f"color: {self.config.muted_color};")
+        icon_sz = self.sc(15)
+        self.lbl_hdr_icon.setFixedSize(icon_sz, icon_sz)
+        self.lbl_hdr_icon.setPixmap(
+            create_header_icon("storage", self.config.primary_color, self.config.vram_color, icon_sz)
+        )
+        self.lbl_title.setFont(self.make_font(9.5, bold=True))
+        self.lbl_title.setStyleSheet(f"color: {self.config.title_color};")
         self.style_gear_button(self.btn_settings)
 
         self.lbl_empty.setFont(self.make_font(8.5))

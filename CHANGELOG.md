@@ -4,6 +4,10 @@ Alle relevanten Änderungen an diesem Projekt werden in dieser Datei dokumentier
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.2.3] - 2026-12-11
+### Changed
+- **Einheitliche Widget-Header (`src/ui/icons.py`, `src/ui/gpu_widget.py`, `src/ui/cpu_widget.py`, `src/ui/storage_widget.py`):** GPU-, System- und Datenträger-Widget erhalten zweifarbige Vektor-Header-Icons und einheitlich präsente Titel in `9.5 pt bold` (`title_color`), optisch abgestimmt auf `TrafficBox`.
+
 ## [1.2.2] - 2026-12-11
 ### Added
 - **Optionale Detailzeile im Datenträger-Widget (`src/ui/storage_widget.py`, `src/ui/settings_dlg.py`, `src/config.py`):** Neue Option **„Details unter Balken anzeigen“** (`storage_show_details`) in den Datenträger-Einstellungen, um die Textzeile unter dem Fortschrittsbalken für maximale Kompaktheit auszublenden.

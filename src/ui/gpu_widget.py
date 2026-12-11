@@ -10,6 +10,7 @@ from src.config import AppConfig
 from src.sensors.models import GpuSample, SystemSnapshot
 from src.ui.base_widget import BaseDesktopWidget
 from src.ui.graph_canvas import MiniLiveGraphWidget
+from src.ui.icons import create_header_icon
 
 
 class FanIconWidget(QWidget):
@@ -101,11 +102,14 @@ class GpuWidget(BaseDesktopWidget):
         # Header
         hdr = QHBoxLayout()
         hdr.setSpacing(6)
+        self.lbl_hdr_icon = QLabel()
+        self.lbl_hdr_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_title = QLabel("GPU")
         self.lbl_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.lbl_throttle = QLabel("")
         self.lbl_throttle.setVisible(False)
         self.btn_settings = self.create_gear_button()
+        hdr.addWidget(self.lbl_hdr_icon)
         hdr.addWidget(self.lbl_title, 1)
         hdr.addWidget(self.lbl_throttle)
         hdr.addWidget(self.btn_settings)
@@ -262,10 +266,13 @@ class GpuWidget(BaseDesktopWidget):
             vbox.setContentsMargins(pad_x, pad_y, pad_x, pad_y)
             vbox.setSpacing(self.sc(3))
 
-        title_font = self.make_font(8.5, bold=False)
-        title_font.setWeight(QFont.Weight.DemiBold)
-        self.lbl_title.setFont(title_font)
-        self.lbl_title.setStyleSheet(f"color: {self.config.muted_color};")
+        icon_sz = self.sc(15)
+        self.lbl_hdr_icon.setFixedSize(icon_sz, icon_sz)
+        self.lbl_hdr_icon.setPixmap(
+            create_header_icon("gpu", self.config.primary_color, self.config.secondary_color, icon_sz)
+        )
+        self.lbl_title.setFont(self.make_font(9.5, bold=True))
+        self.lbl_title.setStyleSheet(f"color: {self.config.title_color};")
         self.style_gear_button(self.btn_settings)
 
         self.lbl_throttle.setFont(self.make_font(7.5, bold=True))
