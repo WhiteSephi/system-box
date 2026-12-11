@@ -336,7 +336,22 @@ class CpuSystemWidget(BaseDesktopWidget):
         self.lbl_disk_r.setToolTip(f"Überwachtes Laufwerk: {disk_label}")
 
         active_sections = 2 + int(self.config.cpu_show_page_faults) + int(self.config.cpu_show_disk_io)
-        self.setMinimumSize(self.sc(245), self.sc(42 + active_sections * 60))
+        read_w = self.lbl_disk_r.fontMetrics().horizontalAdvance("99.9 MB/s")
+        write_w = self.lbl_disk_w.fontMetrics().horizontalAdvance("99.9 MB/s")
+        pill_r_w = self.lbl_pill_read.sizeHint().width()
+        pill_w_w = self.btn_write_pill.sizeHint().width()
+        min_disk_w = (
+            pill_r_w
+            + self.sc(6)
+            + read_w
+            + self.sc(10)
+            + write_w
+            + self.sc(5)
+            + pill_w_w
+            + 2 * (m + pad_x)
+            + self.sc(8)
+        )
+        self.setMinimumSize(max(self.sc(245), min_disk_w), self.sc(42 + active_sections * 60))
 
     def update_snapshot(self, snapshot: SystemSnapshot) -> None:
         """Render the latest CPU, RAM and Disk I/O telemetry."""

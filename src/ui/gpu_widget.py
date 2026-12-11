@@ -315,7 +315,22 @@ class GpuWidget(BaseDesktopWidget):
             g.set_ui_scale(self.ui_scale)
             g.set_history_length(self.config.history_seconds)
 
-        self.setMinimumSize(self.sc(230), self.sc(215))
+        temp_w = self.lbl_temp.fontMetrics().horizontalAdvance("99 °C")
+        pwr_w = self.lbl_power.fontMetrics().horizontalAdvance("999 W")
+        pill_temp_w = self.lbl_pill_temp.sizeHint().width()
+        pill_pwr_w = self.btn_pwr_pill.sizeHint().width()
+        min_card2_w = (
+            pill_temp_w
+            + self.sc(6)
+            + temp_w
+            + self.sc(10)
+            + pwr_w
+            + self.sc(5)
+            + pill_pwr_w
+            + 2 * (m + pad_x)
+            + self.sc(8)
+        )
+        self.setMinimumSize(max(self.sc(240), min_card2_w), self.sc(215))
         self._apply_row2_responsive()
 
     def resizeEvent(self, event) -> None:  # noqa: N802
