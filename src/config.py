@@ -204,6 +204,7 @@ class AppConfig:
     clock_24h: bool = True
     cpu_show_max_core: bool = True
     cpu_show_disk_io: bool = True
+    cpu_show_disk_write_curve: bool = True
     cpu_disk_device: str = ""
     cpu_show_page_faults: bool = False
     cpu_viz_mode: str = "graph"
@@ -211,6 +212,7 @@ class AppConfig:
     pf_viz_mode: str = "graph"
     disk_viz_mode: str = "graph"
     gpu_show_power_fan: bool = True
+    gpu_show_power_curve: bool = True
     gpu_show_mem_clock: bool = False
     gpu_show_driver_version: bool = False
     gpu_temp_warn_c: int = 80
@@ -308,6 +310,7 @@ class AppConfig:
         self.clock_24h = bool(self.clock_24h)
         self.cpu_show_max_core = bool(self.cpu_show_max_core)
         self.cpu_show_disk_io = bool(self.cpu_show_disk_io)
+        self.cpu_show_disk_write_curve = bool(self.cpu_show_disk_write_curve)
         self.cpu_disk_device = self.cpu_disk_device if isinstance(self.cpu_disk_device, str) else ""
         self.cpu_show_page_faults = bool(self.cpu_show_page_faults)
         self.cpu_viz_mode = _safe_choice(self.cpu_viz_mode, CPU_VIZ_MODES, "graph")
@@ -315,6 +318,7 @@ class AppConfig:
         self.pf_viz_mode = _safe_choice(self.pf_viz_mode, PF_VIZ_MODES, "graph")
         self.disk_viz_mode = _safe_choice(self.disk_viz_mode, DISK_VIZ_MODES, "graph")
         self.gpu_show_power_fan = bool(self.gpu_show_power_fan)
+        self.gpu_show_power_curve = bool(self.gpu_show_power_curve)
         self.gpu_show_mem_clock = bool(self.gpu_show_mem_clock)
         self.gpu_show_driver_version = bool(self.gpu_show_driver_version)
         self.gpu_temp_warn_c = _safe_int(self.gpu_temp_warn_c, 80, 50, 105)

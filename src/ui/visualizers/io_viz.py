@@ -176,6 +176,12 @@ class MirrorGraphWidget(BaseVisualizerWidget):
         maxlen = max(15, history_len)
         self._read_hist: deque[float] = deque([0.0] * maxlen, maxlen=maxlen)
         self._write_hist: deque[float] = deque([0.0] * maxlen, maxlen=maxlen)
+        self._secondary_visible = True
+
+    def set_secondary_visible(self, visible: bool) -> None:
+        """Show or hide the Write half without clearing its rolling history buffer."""
+        self._secondary_visible = bool(visible)
+        self.update()
 
     def set_history_length(self, length: int) -> None:
         """Resize rolling Read/Write sample buffers."""
@@ -200,11 +206,13 @@ class MirrorGraphWidget(BaseVisualizerWidget):
         line_path = QPainterPath()
         area_path = QPainterPath()
         area_path.moveTo(inner.left(), mid_y)
+        last_x, last_y = inner.left(), mid_y
         for i, val in enumerate(samples):
             x = inner.left() + (inner.width() * i) / (n - 1)
             ratio = min(1.0, val / ceiling)
             offset = ratio * half_h
             y = mid_y - offset if upward else mid_y + offset
+            last_x, last_y = x, y
             if i == 0:
                 line_path.moveTo(x, y)
             else:
@@ -223,6 +231,11 @@ class MirrorGraphWidget(BaseVisualizerWidget):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(line_path)
 
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        dot_r = max(1.6, 2.0 * self._ui_scale)
+        painter.drawEllipse(QPointF(last_x, last_y), dot_r, dot_r)
+
     def paintEvent(self, _event: object) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -235,7 +248,9 @@ class MirrorGraphWidget(BaseVisualizerWidget):
 
         r_samples = list(self._read_hist)
         w_samples = list(self._write_hist)
-        ceiling = max(5.0, max(r_samples or [0.0]) * 1.2, max(w_samples or [0.0]) * 1.2)
+        w_peak = max(w_samples or [0.0]) * 1.2 if self._secondary_visible else 0.0
+        ceiling = max(5.0, max(r_samples or [0.0]) * 1.2, w_peak)
         self._draw_half(painter, r_samples, inner, mid_y, half_h, ceiling, self._primary_color, upward=True)
-        self._draw_half(painter, w_samples, inner, mid_y, half_h, ceiling, self._secondary_color, upward=False)
+        if self._secondary_visible:
+            self._draw_half(painter, w_samples, inner, mid_y, half_h, ceiling, self._secondary_color, upward=False)
         painter.end()

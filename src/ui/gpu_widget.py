@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from src.config import AppConfig
 from src.sensors.models import GpuSample, SystemSnapshot
@@ -55,7 +55,7 @@ class FanIconWidget(QWidget):
 
 
 class GpuWidget(BaseDesktopWidget):
-    """Frameless GPU monitor with stacked live graphs and compact mode."""
+    """Frameless GPU monitor with Telemetry Cards, live POWER curve toggle and graphs."""
 
     def __init__(self, config: AppConfig) -> None:
         super().__init__("gpu", "GPU-Monitor", config)
@@ -64,10 +64,39 @@ class GpuWidget(BaseDesktopWidget):
         self._build_ui()
         self.on_apply_config()
 
+    def _make_card(self) -> tuple[QFrame, QVBoxLayout]:
+        card = QFrame()
+        card.setObjectName("telemetryCard")
+        vbox = QVBoxLayout(card)
+        vbox.setContentsMargins(8, 6, 8, 6)
+        vbox.setSpacing(3)
+        return card, vbox
+
+    def _style_card(self, card: QFrame) -> None:
+        b_col = QColor(self.config.border_color)
+        card.setStyleSheet(
+            f"QFrame#telemetryCard {{"
+            f" background-color: rgba(255, 255, 255, 9);"
+            f" border: 1px solid rgba({b_col.red()}, {b_col.green()}, {b_col.blue()}, 85);"
+            f" border-radius: {self.sc(6)}px;"
+            f"}}"
+        )
+
+    def _style_pill(self, lbl: QLabel, hex_color: str) -> None:
+        col = QColor(hex_color)
+        lbl.setFont(self.make_font(7.0, bold=True))
+        lbl.setStyleSheet(
+            f"color: {hex_color};"
+            f" background-color: rgba({col.red()}, {col.green()}, {col.blue()}, 46);"
+            f" border: 1px solid rgba({col.red()}, {col.green()}, {col.blue()}, 95);"
+            f" border-radius: {self.sc(4)}px;"
+            f" padding: 1px {self.sc(5)}px;"
+        )
+
     def _build_ui(self) -> None:
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(10, 8, 10, 8)
-        self._layout.setSpacing(4)
+        self._layout.setSpacing(6)
 
         # Header
         hdr = QHBoxLayout()
@@ -82,43 +111,61 @@ class GpuWidget(BaseDesktopWidget):
         hdr.addWidget(self.btn_settings)
         self._layout.addLayout(hdr)
 
-        self._hdr_line = QFrame()
-        self._hdr_line.setFrameShape(QFrame.Shape.HLine)
-        self._hdr_line.setFixedHeight(1)
-        self._layout.addWidget(self._hdr_line)
-
-        # Section 1: Utilization & Clock
-        self._sec_util = QWidget()
-        v1 = QVBoxLayout(self._sec_util)
-        v1.setContentsMargins(0, 0, 0, 0)
-        v1.setSpacing(2)
+        # Card 1: Utilization & Clock
+        self._sec_util, self._v1 = self._make_card()
         r1 = QHBoxLayout()
-        self.lbl_util = QLabel("GPU: --%")
+        r1.setSpacing(self.sc(6))
+        self.lbl_pill_gpu = QLabel("GPU")
+        self.lbl_util = QLabel("--%")
         self.lbl_clock = QLabel("-- MHz")
         self.lbl_clock.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        r1.addWidget(self.lbl_pill_gpu)
         r1.addWidget(self.lbl_util)
         r1.addStretch(1)
         r1.addWidget(self.lbl_clock)
         self.graph_util = MiniLiveGraphWidget(self.config.history_seconds, self.config.primary_color, self.config.grid_color, 100.0)
-        v1.addLayout(r1)
-        v1.addWidget(self.graph_util)
+        self._v1.addLayout(r1)
+        self._v1.addWidget(self.graph_util)
         self._layout.addWidget(self._sec_util, 1)
 
-        # Section 2: Temperature, Fan & Power
-        self._sec_temp = QWidget()
-        v2 = QVBoxLayout(self._sec_temp)
-        v2.setContentsMargins(0, 0, 0, 0)
-        v2.setSpacing(2)
+        # Card 2: Temperature, Power (with live toggle pill) & Fan
+        self._sec_temp, self._v2 = self._make_card()
         self._r2 = QHBoxLayout()
-        self._r2.setSpacing(4)
+        self._r2.setSpacing(6)
 
         self._temp_box = QWidget()
-        self._temp_box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         l_temp = QHBoxLayout(self._temp_box)
         l_temp.setContentsMargins(0, 0, 0, 0)
+        l_temp.setSpacing(6)
+        self.lbl_pill_temp = QLabel("TEMP")
         self.lbl_temp = QLabel("-- °C")
+        l_temp.addWidget(self.lbl_pill_temp)
         l_temp.addWidget(self.lbl_temp)
-        l_temp.addStretch(1)
+
+        self._pwr_box = QWidget()
+        self._pwr_layout = QHBoxLayout(self._pwr_box)
+        self._pwr_layout.setContentsMargins(0, 0, 0, 0)
+        self._pwr_layout.setSpacing(5)
+        self.lbl_power = QLabel("")
+        self.lbl_power.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.btn_pwr_pill = QPushButton("POWER")
+        self.btn_pwr_pill.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_pwr_pill.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.btn_pwr_pill.setToolTip("Klicken: Leistungskurve live ein-/ausblenden")
+        self.btn_pwr_pill.clicked.connect(self._toggle_power_curve)
+        self._pwr_layout.addWidget(self.lbl_power)
+        self._pwr_layout.addWidget(self.btn_pwr_pill)
+
+        self._r2.addWidget(self._temp_box)
+        self._r2.addStretch(1)
+        self._r2.addWidget(self._pwr_box)
+
+        self.graph_temp = MiniLiveGraphWidget(self.config.history_seconds, self.config.temp_color, self.config.grid_color, 100.0)
+
+        self._temp_footer = QWidget()
+        self._temp_footer_layout = QHBoxLayout(self._temp_footer)
+        self._temp_footer_layout.setContentsMargins(0, 0, 0, 0)
+        self._temp_footer_layout.setSpacing(6)
 
         self._fan_box = QWidget()
         self._fan_box.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
@@ -127,96 +174,148 @@ class GpuWidget(BaseDesktopWidget):
         self._fan_layout.setSpacing(4)
         self.fan_icon = FanIconWidget(self._fan_box)
         self.lbl_fan_pwr = QLabel("")
-        self.lbl_fan_pwr.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._fan_layout.addWidget(self.fan_icon)
         self._fan_layout.addWidget(self.lbl_fan_pwr)
 
-        self._pwr_box = QWidget()
-        self._pwr_box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self._pwr_layout = QHBoxLayout(self._pwr_box)
-        self._pwr_layout.setContentsMargins(0, 0, 0, 0)
-        self._pwr_layout.setSpacing(4)
         self.lbl_power_max = QLabel("")
         self.lbl_power_max.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.lbl_power = QLabel("")
-        self.lbl_power.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self._pwr_layout.addStretch(1)
-        self._pwr_layout.addWidget(self.lbl_power_max)
-        self._pwr_layout.addWidget(self.lbl_power)
 
-        self._r2.addWidget(self._temp_box, 1)
-        self._r2.addWidget(self._fan_box, 0)
-        self._r2.addWidget(self._pwr_box, 1)
-        self.graph_temp = MiniLiveGraphWidget(self.config.history_seconds, self.config.temp_color, self.config.grid_color, 100.0)
-        v2.addLayout(self._r2)
-        v2.addWidget(self.graph_temp)
+        self._temp_footer_layout.addWidget(self._fan_box)
+        self._temp_footer_layout.addStretch(1)
+        self._temp_footer_layout.addWidget(self.lbl_power_max)
+
+        self._v2.addLayout(self._r2)
+        self._v2.addWidget(self.graph_temp)
+        self._v2.addWidget(self._temp_footer)
         self._layout.addWidget(self._sec_temp, 1)
 
-        # Section 3: VRAM
-        self._sec_vram = QWidget()
-        v3 = QVBoxLayout(self._sec_vram)
-        v3.setContentsMargins(0, 0, 0, 0)
-        v3.setSpacing(2)
+        # Card 3: VRAM
+        self._sec_vram, self._v3 = self._make_card()
         r3 = QHBoxLayout()
-        self.lbl_vram_used = QLabel("VRAM: --")
+        r3.setSpacing(6)
+        self.lbl_pill_vram = QLabel("VRAM")
+        self.lbl_vram_used = QLabel("--")
         self.lbl_vram_total = QLabel("")
         self.lbl_vram_total.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        r3.addWidget(self.lbl_pill_vram)
         r3.addWidget(self.lbl_vram_used)
         r3.addStretch(1)
         r3.addWidget(self.lbl_vram_total)
         self.graph_vram = MiniLiveGraphWidget(self.config.history_seconds, self.config.vram_color, self.config.grid_color, 100.0)
-        v3.addLayout(r3)
-        v3.addWidget(self.graph_vram)
+        self.lbl_mem_clock = QLabel("")
+        self.lbl_mem_clock.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.lbl_mem_clock.setVisible(False)
+        self._v3.addLayout(r3)
+        self._v3.addWidget(self.graph_vram)
+        self._v3.addWidget(self.lbl_mem_clock)
         self._layout.addWidget(self._sec_vram, 1)
+
+    def _toggle_power_curve(self) -> None:
+        """Toggle visibility of the secondary power curve live and persist preference."""
+        self.config.gpu_show_power_curve = not self.config.gpu_show_power_curve
+        self.config.save()
+        self._apply_power_curve_state()
+        self._apply_row2_responsive()
+        self.config_changed.emit()
+
+    def _apply_power_curve_state(self) -> None:
+        """Update POWER pill, power label, and secondary graph visibility."""
+        curve_on = self.config.gpu_show_power_fan and self.config.gpu_show_power_curve
+        self.graph_temp.set_secondary_visible(curve_on)
+
+        self.btn_pwr_pill.setFont(self.make_font(7.0, bold=True))
+        if curve_on:
+            col = QColor(self.config.secondary_color)
+            self.btn_pwr_pill.setStyleSheet(
+                f"QPushButton {{"
+                f" color: {self.config.secondary_color};"
+                f" background-color: rgba({col.red()}, {col.green()}, {col.blue()}, 46);"
+                f" border: 1px solid rgba({col.red()}, {col.green()}, {col.blue()}, 110);"
+                f" border-radius: {self.sc(4)}px;"
+                f" padding: 1px {self.sc(5)}px;"
+                f"}}"
+                f"QPushButton:hover {{ background-color: rgba({col.red()}, {col.green()}, {col.blue()}, 75); }}"
+            )
+            self.lbl_power.setStyleSheet(f"color: {self.config.secondary_color};")
+        else:
+            m_col = QColor(self.config.muted_color)
+            self.btn_pwr_pill.setStyleSheet(
+                f"QPushButton {{"
+                f" color: rgba({m_col.red()}, {m_col.green()}, {m_col.blue()}, 170);"
+                f" background-color: transparent;"
+                f" border: 1px dashed rgba({m_col.red()}, {m_col.green()}, {m_col.blue()}, 120);"
+                f" border-radius: {self.sc(4)}px;"
+                f" padding: 1px {self.sc(5)}px;"
+                f"}}"
+                f"QPushButton:hover {{ border-color: {self.config.secondary_color}; color: {self.config.secondary_color}; }}"
+            )
+            self.lbl_power.setStyleSheet(f"color: rgba({m_col.red()}, {m_col.green()}, {m_col.blue()}, 145);")
 
     def on_apply_config(self) -> None:
         m = self.sc(9)
         self._layout.setContentsMargins(m, self.sc(7), m, self.sc(7))
-        self._layout.setSpacing(self.sc(4))
+        self._layout.setSpacing(self.sc(5))
 
-        self.lbl_title.setFont(self.make_font(10.0, bold=True))
-        self.lbl_title.setStyleSheet(f"color: {self.config.title_color};")
+        pad_x, pad_y = self.sc(8), self.sc(5)
+        for card, vbox in ((self._sec_util, self._v1), (self._sec_temp, self._v2), (self._sec_vram, self._v3)):
+            self._style_card(card)
+            vbox.setContentsMargins(pad_x, pad_y, pad_x, pad_y)
+            vbox.setSpacing(self.sc(3))
+
+        title_font = self.make_font(8.5, bold=False)
+        title_font.setWeight(QFont.Weight.DemiBold)
+        self.lbl_title.setFont(title_font)
+        self.lbl_title.setStyleSheet(f"color: {self.config.muted_color};")
         self.style_gear_button(self.btn_settings)
-
-        line_col = QColor(self.config.border_color)
-        self._hdr_line.setStyleSheet(
-            f"background-color: rgba({line_col.red()}, {line_col.green()}, {line_col.blue()}, 95); border: none;"
-        )
 
         self.lbl_throttle.setFont(self.make_font(7.5, bold=True))
         self.lbl_throttle.setStyleSheet(
             f"color: #FFFFFF; background-color: {self.config.temp_color}; border-radius: {self.sc(3)}px; padding: 1px {self.sc(4)}px;"
         )
 
-        val_font = self.make_font(9.0, bold=True)
-        sub_font = self.make_font(8.5, bold=False)
-        for lbl in (self.lbl_util, self.lbl_vram_used):
-            lbl.setFont(val_font)
-            lbl.setStyleSheet(f"color: {self.config.title_color};")
-        self.lbl_temp.setFont(val_font)
+        self._style_pill(self.lbl_pill_gpu, self.config.primary_color)
+        self._style_pill(self.lbl_pill_temp, self.config.temp_color)
+        self._style_pill(self.lbl_pill_vram, self.config.vram_color)
+
+        hero_font = self.make_font(13.5, bold=True)
+        pwr_font = self.make_font(11.5, bold=True)
+        sub_font = self.make_font(8.0, bold=False)
+        foot_font = self.make_font(7.5, bold=False)
+
+        self.lbl_util.setFont(hero_font)
+        self.lbl_util.setStyleSheet(f"color: {self.config.primary_color};")
+        self.lbl_temp.setFont(hero_font)
         self.lbl_temp.setStyleSheet(f"color: {self.config.temp_color};")
-        for lbl in (self.lbl_clock, self.lbl_fan_pwr, self.lbl_power_max, self.lbl_vram_total):
+        self.lbl_vram_used.setFont(hero_font)
+        self.lbl_vram_used.setStyleSheet(f"color: {self.config.vram_color};")
+        self.lbl_power.setFont(pwr_font)
+
+        for lbl in (self.lbl_clock, self.lbl_vram_total):
             lbl.setFont(sub_font)
+            lbl.setStyleSheet(f"color: {self.config.muted_color};")
+        for lbl in (self.lbl_fan_pwr, self.lbl_power_max, self.lbl_mem_clock):
+            lbl.setFont(foot_font)
             lbl.setStyleSheet(f"color: {self.config.muted_color};")
 
         self.fan_icon.set_color(self.config.muted_color)
-        self.fan_icon.set_icon_size(self.sc(12))
+        self.fan_icon.set_icon_size(self.sc(10))
         self._fan_layout.setSpacing(self.sc(4))
-
-        self.lbl_power.setFont(val_font)
-        self.lbl_power.setStyleSheet(f"color: {self.config.secondary_color};")
+        self._pwr_layout.setSpacing(self.sc(5))
 
         self.graph_util.set_colors(self.config.primary_color, self.config.grid_color)
         self.graph_temp.set_colors(self.config.temp_color, self.config.grid_color, self.config.secondary_color)
         if not self.config.gpu_show_power_fan:
             self.graph_temp.set_secondary_enabled(False)
+            self._pwr_box.setVisible(False)
+        else:
+            self._apply_power_curve_state()
         self.graph_vram.set_colors(self.config.vram_color, self.config.grid_color)
 
         for g in (self.graph_util, self.graph_temp, self.graph_vram):
             g.set_ui_scale(self.ui_scale)
             g.set_history_length(self.config.history_seconds)
 
-        self.setMinimumSize(self.sc(220), self.sc(175))
+        self.setMinimumSize(self.sc(230), self.sc(215))
         self._apply_row2_responsive()
 
     def resizeEvent(self, event) -> None:  # noqa: N802
@@ -224,16 +323,17 @@ class GpuWidget(BaseDesktopWidget):
         self._apply_row2_responsive()
 
     def _apply_row2_responsive(self) -> None:
-        """Progressively trim optional Row 2 details when widget width is narrow."""
+        """Progressively trim optional Card 2 footer details when widget width is narrow."""
         gpu = self._last_gpu
         if not gpu.available or not self.config.gpu_show_power_fan:
             self.lbl_power_max.setVisible(False)
             self._fan_box.setVisible(False)
+            self._temp_footer.setVisible(False)
             return
 
         has_pwr = gpu.power_watts is not None
         has_limit = has_pwr and bool(gpu.power_limit_watts and gpu.power_limit_watts > 0)
-        pwr_max_full = f"max {gpu.power_limit_watts:.0f} /" if has_limit else ""
+        pwr_max_full = f"max {gpu.power_limit_watts:.0f} W" if has_limit else ""
 
         fan_full = ""
         fan_rpm_only = ""
@@ -254,21 +354,17 @@ class GpuWidget(BaseDesktopWidget):
             ("", ""),
         ]
 
-        margins = self._layout.contentsMargins()
-        row_w = max(1, self.width() - margins.left() - margins.right())
+        outer_m = self._layout.contentsMargins()
+        card_m = self._v2.contentsMargins()
+        row_w = max(1, self.width() - outer_m.left() - outer_m.right() - card_m.left() - card_m.right() - 4)
 
-        fm_sub = self.lbl_fan_pwr.fontMetrics()
-        fm_val = self.lbl_power.fontMetrics()
-        need_left = self.lbl_temp.fontMetrics().horizontalAdvance(self.lbl_temp.text())
-        pwr_w = fm_val.horizontalAdvance(self.lbl_power.text()) if has_pwr else 0
-
+        fm_foot = self.lbl_fan_pwr.fontMetrics()
         chosen_fan, chosen_max = candidates[-1]
         for cand_fan, cand_max in candidates:
-            fan_w = (self.fan_icon.width() + self._fan_layout.spacing() + fm_sub.horizontalAdvance(cand_fan)) if cand_fan else 0
-            max_w = (fm_sub.horizontalAdvance(cand_max) + self._pwr_layout.spacing()) if cand_max else 0
-            need_right = max_w + pwr_w
-            side_w = (row_w - fan_w - 2 * self._r2.spacing()) / 2.0
-            if need_left <= side_w and need_right <= side_w:
+            fan_w = (self.fan_icon.width() + self._fan_layout.spacing() + fm_foot.horizontalAdvance(cand_fan)) if cand_fan else 0
+            max_w = fm_foot.horizontalAdvance(cand_max) if cand_max else 0
+            gap = self._temp_footer_layout.spacing() if (cand_fan and cand_max) else 0
+            if fan_w + gap + max_w <= row_w:
                 chosen_fan, chosen_max = cand_fan, cand_max
                 break
 
@@ -276,8 +372,9 @@ class GpuWidget(BaseDesktopWidget):
         self._fan_box.setVisible(bool(chosen_fan))
         self.lbl_power_max.setText(chosen_max)
         self.lbl_power_max.setVisible(bool(chosen_max))
+        self._temp_footer.setVisible(bool(chosen_fan or chosen_max))
         self._fan_box.updateGeometry()
-        self._r2.invalidate()
+        self._temp_footer_layout.invalidate()
 
     def update_snapshot(self, snapshot: SystemSnapshot) -> None:
         """Render the latest GPU telemetry sample."""
@@ -291,16 +388,20 @@ class GpuWidget(BaseDesktopWidget):
             self.lbl_title.setToolTip("")
 
         if not gpu.available:
-            self.lbl_util.setText("GPU: nicht verfügbar")
+            self.lbl_util.setText("n/v")
             self.lbl_clock.setText("")
-            self.lbl_temp.setText("--")
+            self.lbl_temp.setText("-- °C")
             self.lbl_fan_pwr.setText("")
             self._fan_box.setVisible(False)
             self.lbl_power_max.setText("")
             self.lbl_power_max.setVisible(False)
+            self._temp_footer.setVisible(False)
             self.lbl_power.setText("")
-            self.lbl_vram_used.setText("VRAM: --")
+            self._pwr_box.setVisible(False)
+            self.lbl_vram_used.setText("--")
             self.lbl_vram_total.setText("")
+            self.lbl_mem_clock.setText("")
+            self.lbl_mem_clock.setVisible(False)
             self.lbl_throttle.setVisible(False)
             return
 
@@ -323,18 +424,19 @@ class GpuWidget(BaseDesktopWidget):
 
         util_txt = f"{gpu.util_percent:.0f}%" if gpu.util_percent is not None else "--%"
         clk_txt = f"{gpu.clock_mhz} MHz" if gpu.clock_mhz is not None else ""
-        self.lbl_util.setText(f"GPU: {util_txt}")
+        self.lbl_util.setText(util_txt)
         self.lbl_clock.setText(clk_txt)
         if gpu.util_percent is not None:
             self.graph_util.push_value(gpu.util_percent, 100.0)
 
-        temp_txt = f"{gpu.temp_c:.0f} °C" if gpu.temp_c is not None else "Temp: --"
+        temp_txt = f"{gpu.temp_c:.0f} °C" if gpu.temp_c is not None else "-- °C"
         self.lbl_temp.setText(temp_txt)
 
         pwr_pct: float | None = None
         if self.config.gpu_show_power_fan and gpu.power_watts is not None:
             self.lbl_power.setText(f"{gpu.power_watts:.0f} W")
-            self.lbl_power.setVisible(True)
+            self._pwr_box.setVisible(True)
+            self._apply_power_curve_state()
             if gpu.power_limit_watts and gpu.power_limit_watts > 0:
                 pwr_pct = min(100.0, (gpu.power_watts / gpu.power_limit_watts) * 100.0)
             else:
@@ -343,25 +445,27 @@ class GpuWidget(BaseDesktopWidget):
                 pwr_pct = min(100.0, (gpu.power_watts / fallback_limit) * 100.0)
         else:
             self.lbl_power.setText("")
-            self.lbl_power.setVisible(False)
+            self._pwr_box.setVisible(False)
+            self.graph_temp.set_secondary_enabled(False)
 
         if gpu.temp_c is not None:
             self.graph_temp.push_value(gpu.temp_c, 100.0, secondary_value=pwr_pct)
 
         self._apply_row2_responsive()
 
-        vram_pct = 0.0
         mem_clk_txt = f"{gpu.mem_clock_mhz} MHz" if (self.config.gpu_show_mem_clock and gpu.mem_clock_mhz is not None) else ""
+        self.lbl_mem_clock.setText(mem_clk_txt)
+        self.lbl_mem_clock.setVisible(bool(mem_clk_txt))
+
         if gpu.vram_used_mb is not None and gpu.vram_total_mb:
             vram_pct = (gpu.vram_used_mb / gpu.vram_total_mb) * 100.0
-            self.lbl_vram_used.setText(f"VRAM: {gpu.vram_used_mb / 1024.0:.1f} GB ({vram_pct:.0f}%)")
-            total_txt = f"{gpu.vram_total_mb / 1024.0:.1f} GB"
-            self.lbl_vram_total.setText(f"{mem_clk_txt} · {total_txt}" if mem_clk_txt else total_txt)
+            self.lbl_vram_used.setText(f"{gpu.vram_used_mb / 1024.0:.1f} GB")
+            self.lbl_vram_total.setText(f"{vram_pct:.0f}% · {gpu.vram_total_mb / 1024.0:.1f} GB")
             self.graph_vram.set_colors(self.config.vram_color, self.config.grid_color)
             self.graph_vram.push_value(vram_pct, 100.0)
         elif gpu.vram_used_mb is not None:
-            self.lbl_vram_used.setText(f"VRAM: {gpu.vram_used_mb:.0f} MB")
-            self.lbl_vram_total.setText(mem_clk_txt)
+            self.lbl_vram_used.setText(f"{gpu.vram_used_mb:.0f} MB")
+            self.lbl_vram_total.setText("")
         else:
-            self.lbl_vram_used.setText("VRAM: --")
-            self.lbl_vram_total.setText(mem_clk_txt)
+            self.lbl_vram_used.setText("--")
+            self.lbl_vram_total.setText("")

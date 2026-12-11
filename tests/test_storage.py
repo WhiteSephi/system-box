@@ -101,9 +101,12 @@ def test_storage_widget_renders_and_warns() -> None:
     w.update_snapshot(snap)
     assert not w.lbl_empty.isVisible()
     assert len(w._rows) == 2
-    assert w._rows[0].lbl_name.text() == "System (/)"
-    assert "360.7 GB frei von 461.8 GB" in w._rows[0].lbl_sub.text()
+    assert w._rows[0].lbl_pill.text() == "/"
+    assert w._rows[0].lbl_name.text() == "System"
+    assert "360.7 GB frei" in w._rows[0].lbl_sub.text()
+    assert "btrfs · 461.8 GB" in w._rows[0].lbl_meta.text()
     assert w._rows[1].bar._fill_color.name().lower() == cfg.temp_color.lower()
+    assert cfg.temp_color.lower() in w._rows[1].lbl_pct.styleSheet().lower()
     assert format_storage_size(2048.0) == "2.00 TB"
 
     # Hide the second mountpoint and re-apply config

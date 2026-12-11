@@ -167,19 +167,20 @@ def test_widget_extreme_sizes_no_overlap_or_clipping() -> None:
                 assert pos.x() + lbl.width() <= w.width() + 1
                 assert pos.y() + lbl.height() <= w.height() + 1
 
-    # Verify GPU Row 2: no text clipping & no overlap at minimum size, full details at large size
+    # Verify GPU Card 2: no text clipping & no overlap at minimum size, full details at large size
     gpu.resize(gpu.minimumSize())
     app.processEvents()
-    assert not gpu.lbl_power_max.isVisibleTo(gpu)
     for lbl in (gpu.lbl_temp, gpu.lbl_power):
         assert lbl.fontMetrics().horizontalAdvance(lbl.text()) <= lbl.width() + 1
+    if gpu.lbl_power_max.isVisibleTo(gpu) and gpu._fan_box.isVisibleTo(gpu):
+        assert gpu._fan_box.mapTo(gpu, QPoint(gpu._fan_box.width(), 0)).x() < gpu.lbl_power_max.mapTo(gpu, QPoint(0, 0)).x()
 
     gpu.resize(640, 360)
     app.processEvents()
     assert gpu.lbl_power_max.isVisibleTo(gpu)
     assert "(48%)" in gpu.lbl_fan_pwr.text()
-    assert gpu._temp_box.geometry().right() < gpu._fan_box.geometry().left()
-    assert gpu._fan_box.geometry().right() < gpu._pwr_box.geometry().left()
+    assert gpu._fan_box.mapTo(gpu, QPoint(gpu._fan_box.width(), 0)).x() < gpu.lbl_power_max.mapTo(gpu, QPoint(0, 0)).x()
+    assert gpu._temp_box.mapTo(gpu, QPoint(gpu._temp_box.width(), 0)).x() < gpu._pwr_box.mapTo(gpu, QPoint(0, 0)).x()
 
     gpu.close()
     cpu.close()
@@ -241,15 +242,114 @@ def test_gpu_optional_mem_clock_and_driver_version() -> None:
     gpu.update_snapshot(snap)
     app.processEvents()
     assert gpu.lbl_title.text() == "Generic Test GPU"
-    assert gpu.lbl_vram_total.text() == "16.0 GB"
+    assert gpu.lbl_vram_total.text() == "25% · 16.0 GB"
+    assert not gpu.lbl_mem_clock.isVisibleTo(gpu)
 
     cfg.gpu_show_mem_clock = True
     cfg.gpu_show_driver_version = True
     gpu.update_snapshot(snap)
     app.processEvents()
     assert gpu.lbl_title.text() == "Generic Test GPU (v560.94)"
-    assert gpu.lbl_vram_total.text() == "10501 MHz · 16.0 GB"
+    assert gpu.lbl_vram_total.text() == "25% · 16.0 GB"
+    assert gpu.lbl_mem_clock.text() == "10501 MHz"
+    assert gpu.lbl_mem_clock.isVisibleTo(gpu)
     gpu.close()
+
+
+def test_gpu_power_pill_live_toggle(tmp_path) -> None:
+    app = _ensure_qapp()
+    cfg = AppConfig()
+    cfg.save = lambda path=None: AppConfig.save(cfg, tmp_path / "cfg.json")  # type: ignore[method-assign]
+    gpu = GpuWidget(cfg)
+    gpu.show()
+
+    snap = SystemSnapshot(
+        cpu=CpuSystemSample(0, 0, 0, None, 0, 0, 0, 0, 0, 0, 0),
+        active_gpu=GpuSample(
+            index=0,
+            name="Generic Test GPU",
+            vendor="nvidia",
+            available=True,
+            util_percent=50.0,
+            temp_c=60.0,
+            power_watts=180.0,
+            power_limit_watts=300.0,
+        ),
+    )
+    gpu.update_snapshot(snap)
+    app.processEvents()
+
+    assert gpu.btn_pwr_pill.text() == "POWER"
+    assert cfg.gpu_show_power_curve is True
+    assert gpu.graph_temp._secondary_visible is True
+    assert max(gpu.graph_temp._secondary_history) > 0.0
+
+    # Click POWER pill to hide secondary curve while keeping history buffer
+    gpu.btn_pwr_pill.click()
+    app.processEvents()
+    assert cfg.gpu_show_power_curve is False
+    assert gpu.graph_temp._secondary_visible is False
+    assert max(gpu.graph_temp._secondary_history) > 0.0
+
+    # Click again to restore curve with full history
+    gpu.btn_pwr_pill.click()
+    app.processEvents()
+    assert cfg.gpu_show_power_curve is True
+    assert gpu.graph_temp._secondary_visible is True
+    assert max(gpu.graph_temp._secondary_history) > 0.0
+    gpu.close()
+
+
+def test_cpu_disk_write_pill_live_toggle(tmp_path) -> None:
+    app = _ensure_qapp()
+    cfg = AppConfig()
+    cfg.cpu_show_page_faults = True
+    cfg.save = lambda path=None: AppConfig.save(cfg, tmp_path / "cfg.json")  # type: ignore[method-assign]
+    cpu = CpuSystemWidget(cfg)
+    cpu.show()
+
+    snap = SystemSnapshot(
+        cpu=CpuSystemSample(
+            cpu_percent=21.3,
+            cpu_max_core_percent=48.0,
+            cpu_freq_mhz=4700.0,
+            cpu_temp_c=None,
+            ram_used_gb=25.0,
+            ram_total_gb=64.0,
+            ram_percent=39.1,
+            page_faults_per_sec=3.0,
+            disk_read_mb_s=0.0,
+            disk_write_mb_s=26.1,
+            uptime_seconds=3600,
+        ),
+        active_gpu=GpuSample(index=0, name="Generic Test GPU", vendor="nvidia", available=False),
+    )
+    cpu.update_snapshot(snap)
+    app.processEvents()
+
+    assert cpu.btn_write_pill.text() == "WRITE"
+    assert cpu.lbl_cpu.text() == "21.3%"
+    assert cpu.lbl_max_core.text() == "Max-Kern 48%"
+    assert cpu.lbl_pf.text() == "3/s"
+    assert cfg.cpu_show_disk_write_curve is True
+    assert cpu.graph_disk._secondary_visible is True
+    assert cpu.viz_disk_mirror._secondary_visible is True
+    assert max(cpu.viz_disk_mirror._write_hist) > 0.0
+
+    cpu.btn_write_pill.click()
+    app.processEvents()
+    assert cfg.cpu_show_disk_write_curve is False
+    assert cpu.graph_disk._secondary_visible is False
+    assert cpu.viz_disk_mirror._secondary_visible is False
+    assert max(cpu.viz_disk_mirror._write_hist) > 0.0
+
+    cpu.btn_write_pill.click()
+    app.processEvents()
+    assert cfg.cpu_show_disk_write_curve is True
+    assert cpu.graph_disk._secondary_visible is True
+    assert cpu.viz_disk_mirror._secondary_visible is True
+    assert max(cpu.viz_disk_mirror._write_hist) > 0.0
+    cpu.close()
 
 
 def test_x11_skip_taskbar_on_linux() -> None:

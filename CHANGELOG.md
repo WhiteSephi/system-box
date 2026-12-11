@@ -4,6 +4,18 @@ Alle relevanten Änderungen an diesem Projekt werden in dieser Datei dokumentier
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.2.0] - 2026-12-11
+### Added
+- **Interaktive `POWER`-Pill im GPU-Widget (`src/ui/gpu_widget.py`, `src/config.py`):** Die neue `POWER`-Pill rechts neben der Leistungsanzeige schaltet per Klick die gelbe Leistungskurve im Temperatur-Graph live ein oder aus (persistent über `gpu_show_power_curve`), während der Verlaufs-Puffer im Hintergrund weiterläuft.
+- **Interaktive `WRITE`-Pill im CPU-/System-Widget (`src/ui/cpu_widget.py`, `src/ui/visualizers/io_viz.py`, `src/config.py`):** Die `WRITE`-Pill rechts neben der Schreib-Rate schaltet per Klick die Write-Kurve sowohl im Kombi- als auch im Spiegel-Graph live ein oder aus (persistent über `cpu_show_disk_write_curve`), ohne die laufende Historie zu löschen.
+
+### Changed
+- **GPU-, CPU-/System- & Datenträger-Widget Telemetry-Card-Design (`src/ui/gpu_widget.py`, `src/ui/cpu_widget.py`, `src/ui/storage_widget.py`):**
+  - GPU-Auslastung, Temperatur, VRAM, CPU, RAM, PageFaults, Disk I/O sowie Laufwerke im Datenträger-Widget werden einheitlich in abgesetzten Telemetry Cards mit farbigen Pill-Badges (`GPU`, `TEMP`, `VRAM`, `POWER`, `CPU`, `RAM`, `PAGEFAULTS`, `READ`, `WRITE`, sowie größere Laufwerks-Pills wie `C:` / `/`) und vergrößerten, farblich abgestimmten Hero-Zahlen dargestellt.
+  - Sekundärinfos (GPU-Lüfter/Power-Limit, optionaler Speichertakt sowie CPU `Max-Kern`) sitzen übersichtlich in kompakten Fußzeilen; der Header tritt typografisch zurück.
+  - Disk-Write nutzt in allen Visualizern (`graph_disk`, `DualIoMeterWidget`, `MirrorGraphWidget`) einheitlich die rote Akzentfarbe (`temp_color`) für klaren Kontrast gegenüber `READ` (`vram_color`) und `RAM` (`secondary_color`).
+- **Live-Graph-Politur (`src/ui/graph_canvas.py`, `src/ui/visualizers/io_viz.py`):** Dezente abgedunkelte Innenfläche, gestrichelte 25%/50%/75%-Hilfslinien, Live-Endpunkt-Marker (inkl. sanftem Halo) sowie getrennte Sichtbarkeitssteuerung für Sekundärkurven (`set_secondary_visible()`).
+
 ## [1.1.1] - 2026-12-01
 ### Fixed
 - **KDE Plasma KWin-Regel (`src/autostart.py`):** `[SystemBox-Taskbar]` auf den Fenstertitel-Präfix der Desktop-Widgets (`title=^SystemBox [–-].*`, `titlematch=3`) eingeschränkt, sodass Einstellungs-, Diagnose- und Update-Dialoge normal in der Taskleiste und in `Alt+Tab` sichtbar bleiben.

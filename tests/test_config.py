@@ -25,6 +25,14 @@ def test_config_roundtrip_and_clamping(tmp_path: Path) -> None:
     assert loaded.gpu_temp_warn_c == 105
     assert loaded.effective_scale("gpu") == 2.5
     assert loaded.effective_scale("clock") == 3.0
+    assert loaded.gpu_show_power_curve is True
+
+    cfg.gpu_show_power_curve = False
+    cfg.cpu_show_disk_write_curve = False
+    cfg.save(cfg_file)
+    reloaded = AppConfig.load(cfg_file)
+    assert reloaded.gpu_show_power_curve is False
+    assert reloaded.cpu_show_disk_write_curve is False
 
 
 def test_apply_theme_updates_colors() -> None:
