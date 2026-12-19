@@ -102,6 +102,7 @@ def test_context_menu_matches_trafficbox_layout() -> None:
         "---",
         "Immer im Vordergrund",
         "Position sperren",
+        "Position zurücksetzen",
         "---",
         "Widget ausblenden",
         "---",
@@ -171,6 +172,8 @@ def test_app_tray_menu_escaping_and_visibility() -> None:
         labels = [act.text() for act in controller._tray_widget_actions.values()]
         assert "Uhrzeit && Datum" in labels
         assert "System" in labels
+        tray_texts = [act.text() for act in controller._tray_menu.actions()]
+        assert "Alle Positionen zurücksetzen" in tray_texts
         controller._poll_timer.stop()
         for w in controller._widgets.values():
             w.close()

@@ -124,6 +124,9 @@ class WidgetConfig:
     enabled: bool = True
     pos_x: int = -1
     pos_y: int = -1
+    preferred_screen: str = ""
+    screen_offset_x: int | None = None
+    screen_offset_y: int | None = None
     width: int = 320
     height: int = 240
     scale_percent: int | None = None  # None = inherit global ui_scale_percent
@@ -138,6 +141,17 @@ class WidgetConfig:
         self.height = _safe_int(self.height or default_height, default_height, 60, 1400)
         self.pos_x = _safe_int(self.pos_x, -1)
         self.pos_y = _safe_int(self.pos_y, -1)
+        self.preferred_screen = self.preferred_screen.strip() if isinstance(self.preferred_screen, str) else ""
+        for offset_attr in ("screen_offset_x", "screen_offset_y"):
+            val = getattr(self, offset_attr)
+            if val is not None:
+                if isinstance(val, bool):
+                    setattr(self, offset_attr, None)
+                else:
+                    try:
+                        setattr(self, offset_attr, int(val))
+                    except (TypeError, ValueError):
+                        setattr(self, offset_attr, None)
         if self.scale_percent is not None:
             if isinstance(self.scale_percent, bool):
                 self.scale_percent = None

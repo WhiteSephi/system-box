@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QTimer
-from PySide6.QtGui import QAction
+from PySide6.QtCore import QObject, QRect, QTimer
+from PySide6.QtGui import QAction, QScreen
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from src.config import AppConfig
@@ -26,6 +26,11 @@ class SystemBoxApp(QObject):
         self.config = config
         self.sensor_manager = SensorManager()
         self._settings_dlg: SettingsDialog | None = None
+        self._watched_screens: set[QScreen] = set()
+        self._screen_change_timer = QTimer(self)
+        self._screen_change_timer.setSingleShot(True)
+        self._screen_change_timer.setInterval(350)
+        self._screen_change_timer.timeout.connect(self._reconcile_all_widget_positions)
 
         self.clock_widget = ClockWidget(self.config)
         self.gpu_widget = GpuWidget(self.config)
@@ -44,11 +49,13 @@ class SystemBoxApp(QObject):
             widget.config_changed.connect(self._sync_tray_menu)
 
         self._setup_tray()
+        self._connect_screen_signals()
 
         self._poll_timer = QTimer(self)
         self._poll_timer.timeout.connect(self._poll_sensors)
         self._poll_timer.start(self.config.refresh_interval_ms)
 
+        self._reconcile_all_widget_positions(save_backfill=True)
         self._apply_widget_visibility()
         self._poll_sensors()
 
@@ -79,6 +86,10 @@ class SystemBoxApp(QObject):
         self._act_top_all = QAction("Alle immer im Vordergrund", self._tray_menu, checkable=True)
         self._act_top_all.triggered.connect(self._toggle_top_all)
         self._tray_menu.addAction(self._act_top_all)
+
+        act_reset_all = QAction("Alle Positionen zurücksetzen", self._tray_menu)
+        act_reset_all.triggered.connect(self.reset_all_positions)
+        self._tray_menu.addAction(act_reset_all)
 
         self._tray_menu.addSeparator()
 
@@ -121,6 +132,50 @@ class SystemBoxApp(QObject):
             wc.always_on_top = None
         self.config.save()
         self.apply_all_configs()
+
+    def _connect_screen_signals(self) -> None:
+        self.app.screenAdded.connect(self._on_screens_changed)
+        self.app.screenRemoved.connect(self._on_screens_changed)
+        self.app.primaryScreenChanged.connect(self._on_screens_changed)
+        for screen in self.app.screens():
+            self._watch_screen(screen)
+
+    def _watch_screen(self, screen: QScreen | None) -> None:
+        if screen is None or screen in self._watched_screens:
+            return
+        self._watched_screens.add(screen)
+        sig = getattr(screen, "availableGeometryChanged", None)
+        if sig is not None and hasattr(sig, "connect"):
+            sig.connect(self._on_screens_changed)
+
+    def _on_screens_changed(self, *args: object) -> None:
+        for arg in args:
+            if isinstance(arg, QScreen):
+                self._watch_screen(arg)
+        for screen in self.app.screens():
+            self._watch_screen(screen)
+        self._screen_change_timer.start()
+
+    def _reconcile_all_widget_positions(self, save_backfill: bool = True) -> None:
+        occupied: list[QRect] = []
+        any_backfilled = False
+        for widget in self._widgets.values():
+            wc = self.config.get_widget(widget.widget_key)
+            had_pref = bool(wc.preferred_screen)
+            widget.reconcile_screen_placement(occupied_rects=occupied, save_backfill=False)
+            if not had_pref and bool(wc.preferred_screen):
+                any_backfilled = True
+            occupied.append(widget.geometry())
+        if save_backfill and any_backfilled:
+            self.config.save()
+
+    def reset_all_positions(self) -> None:
+        """Move all widgets back onto the primary monitor in a staggered layout and save."""
+        occupied: list[QRect] = []
+        for widget in self._widgets.values():
+            widget.reset_position_to_primary(occupied_rects=occupied, save=False)
+            occupied.append(widget.geometry())
+        self.config.save()
 
     def _apply_widget_visibility(self) -> None:
         for key, widget in self._widgets.items():
@@ -177,6 +232,7 @@ class SystemBoxApp(QObject):
     def quit_application(self) -> None:
         """Persist state, release hardware handles, and exit cleanly."""
         self._poll_timer.stop()
+        self._screen_change_timer.stop()
         for widget in self._widgets.values():
             widget._persist_geometry()
             widget.close()

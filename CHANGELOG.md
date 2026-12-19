@@ -4,6 +4,15 @@ Alle relevanten Änderungen an diesem Projekt werden in dieser Datei dokumentier
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.3.0] - 2026-12-19
+### Added
+- **Monitor-Gedächtnis & Off-Screen-Rettung (`src/ui/screen_placement.py`, `src/ui/base_widget.py`, `src/app.py`, `src/config.py`):**
+  - Jedes Widget speichert zusätzlich zur globalen Position seine bevorzugte Monitor-Kennung (`preferred_screen`) sowie die relative Position (`screen_offset_x`, `screen_offset_y`) auf diesem Monitor.
+  - Strikte Sichtbarkeitsprüfung (mindestens `40×40 px` Schnittfläche inkl. greifbarem Kopfbereich) mit voller Unterstützung negativer Koordinaten für Monitore links oder oberhalb des Hauptbildschirms.
+  - Live-Reaktion auf Monitor-Wechsel (`screenAdded`, `screenRemoved`, `primaryScreenChanged`, `availableGeometryChanged` mit `350 ms` Debounce): Fehlt der Ziel-Monitor, weicht das Widget temporär gestaffelt auf den Hauptbildschirm aus, ohne die gemerkte Wunsch-Position zu überschreiben, und kehrt bei Wiederverbindung automatisch zurück.
+  - Aktives Verschieben per Maus übernimmt den Ziel-Monitor inkl. neuer relativer Position als neuen Standard.
+  - Neue Menü-Aktionen **„Position zurücksetzen“** im Widget-Kontextmenü und **„Alle Positionen zurücksetzen“** im System-Tray-Menü.
+
 ## [1.2.3] - 2026-12-11
 ### Changed
 - **Einheitliche Widget-Header (`src/ui/icons.py`, `src/ui/gpu_widget.py`, `src/ui/cpu_widget.py`, `src/ui/storage_widget.py`):** GPU-, System- und Datenträger-Widget erhalten zweifarbige Vektor-Header-Icons und einheitlich präsente Titel in `9.5 pt bold` (`title_color`), optisch abgestimmt auf `TrafficBox`.
