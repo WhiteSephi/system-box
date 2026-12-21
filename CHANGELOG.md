@@ -4,6 +4,13 @@ Alle relevanten Änderungen an diesem Projekt werden in dieser Datei dokumentier
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.3.1] - 2026-12-21
+### Fixed
+- **Live-Wiederherstellung nach NVIDIA-Treiber-Update (`src/sensors/nvidia_provider.py`, `src/sensors/manager.py`, `src/sensors/base.py`):**
+  - Erkennt veraltete NVML-Handles nach einem Grafiktreiber-Reset oder Live-Update (wenn alle Live-Metriken ausfallen) statt fälschlicherweise `available=True` mit `--%` zu liefern.
+  - Führt automatisch eine gestufte NVML-Neuinitialisierung mit Cooldown durch (erst Session-Reset via `nvmlShutdown`/`nvmlInit`, bei Bedarf vollständiger Reload der `nvml.dll` inkl. Reset des Funktionspointer-Caches unter Windows).
+  - Aktualisiert `driver_version` und GPU-Metadaten in `SensorManager.list_gpus()` direkt nach der Wiederherstellung und erhält den GPU-Namen bei kurzzeitiger Nichtverfügbarkeit.
+
 ## [1.3.0] - 2026-12-19
 ### Added
 - **Monitor-Gedächtnis & Off-Screen-Rettung (`src/ui/screen_placement.py`, `src/ui/base_widget.py`, `src/app.py`, `src/config.py`):**

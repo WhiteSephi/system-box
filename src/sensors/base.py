@@ -22,6 +22,10 @@ class GpuProvider(ABC):
     def read_gpu(self, local_index: int) -> GpuSample | None:
         """Read a live telemetry sample for the given provider-local GPU index."""
 
+    def reinitialize(self) -> bool:
+        """Attempt to reinitialize the underlying GPU backend after a driver reset."""
+        return False
+
     def close(self) -> None:
         """Release any native handles."""
 

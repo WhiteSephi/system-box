@@ -69,6 +69,7 @@ class SensorManager:
                         vendor=info.vendor,
                         backend=info.backend,
                         vram_total_mb=info.vram_total_mb,
+                        driver_version=info.driver_version,
                     )
                     self._gpu_entries.append((indexed_info, provider, local_idx))
                     global_idx += 1
@@ -129,8 +130,25 @@ class SensorManager:
                 if sample is not None:
                     sample.index = info.index
                     active_gpu = sample
+                    if sample.available and (sample.driver_version != info.driver_version or sample.name != info.name):
+                        self._rebuild_gpu_index()
+                        gpu_list = self.list_gpus()
+                else:
+                    active_gpu = GpuSample(
+                        index=info.index,
+                        name=info.name,
+                        vendor=info.vendor,
+                        available=False,
+                        driver_version=info.driver_version,
+                    )
             except Exception:
-                active_gpu = GpuSample(index=info.index, name=info.name, vendor=info.vendor, available=False)
+                active_gpu = GpuSample(
+                    index=info.index,
+                    name=info.name,
+                    vendor=info.vendor,
+                    available=False,
+                    driver_version=info.driver_version,
+                )
 
         now = time.monotonic()
         opts = (storage_deduplicate, storage_show_boot)
