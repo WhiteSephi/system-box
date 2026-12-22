@@ -85,6 +85,8 @@ class GpuWidget(BaseDesktopWidget):
 
     def _style_pill(self, lbl: QLabel, hex_color: str) -> None:
         col = QColor(hex_color)
+        lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lbl.setFont(self.make_font(7.0, bold=True))
         lbl.setStyleSheet(
             f"color: {hex_color};"
@@ -111,7 +113,7 @@ class GpuWidget(BaseDesktopWidget):
         self.btn_settings = self.create_gear_button()
         hdr.addWidget(self.lbl_hdr_icon)
         hdr.addWidget(self.lbl_title, 1)
-        hdr.addWidget(self.lbl_throttle)
+        hdr.addWidget(self.lbl_throttle, 0, Qt.AlignmentFlag.AlignVCenter)
         hdr.addWidget(self.btn_settings)
         self._layout.addLayout(hdr)
 
@@ -123,13 +125,13 @@ class GpuWidget(BaseDesktopWidget):
         self.lbl_util = QLabel("--%")
         self.lbl_clock = QLabel("-- MHz")
         self.lbl_clock.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        r1.addWidget(self.lbl_pill_gpu)
+        r1.addWidget(self.lbl_pill_gpu, 0, Qt.AlignmentFlag.AlignVCenter)
         r1.addWidget(self.lbl_util)
         r1.addStretch(1)
         r1.addWidget(self.lbl_clock)
         self.graph_util = MiniLiveGraphWidget(self.config.history_seconds, self.config.primary_color, self.config.grid_color, 100.0)
         self._v1.addLayout(r1)
-        self._v1.addWidget(self.graph_util)
+        self._v1.addWidget(self.graph_util, 1)
         self._layout.addWidget(self._sec_util, 1)
 
         # Card 2: Temperature, Power (with live toggle pill) & Fan
@@ -138,27 +140,30 @@ class GpuWidget(BaseDesktopWidget):
         self._r2.setSpacing(6)
 
         self._temp_box = QWidget()
+        self._temp_box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         l_temp = QHBoxLayout(self._temp_box)
         l_temp.setContentsMargins(0, 0, 0, 0)
         l_temp.setSpacing(6)
         self.lbl_pill_temp = QLabel("TEMP")
         self.lbl_temp = QLabel("-- °C")
-        l_temp.addWidget(self.lbl_pill_temp)
+        l_temp.addWidget(self.lbl_pill_temp, 0, Qt.AlignmentFlag.AlignVCenter)
         l_temp.addWidget(self.lbl_temp)
 
         self._pwr_box = QWidget()
+        self._pwr_box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self._pwr_layout = QHBoxLayout(self._pwr_box)
         self._pwr_layout.setContentsMargins(0, 0, 0, 0)
         self._pwr_layout.setSpacing(5)
         self.lbl_power = QLabel("")
         self.lbl_power.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.btn_pwr_pill = QPushButton("POWER")
+        self.btn_pwr_pill.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.btn_pwr_pill.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_pwr_pill.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.btn_pwr_pill.setToolTip("Klicken: Leistungskurve live ein-/ausblenden")
         self.btn_pwr_pill.clicked.connect(self._toggle_power_curve)
         self._pwr_layout.addWidget(self.lbl_power)
-        self._pwr_layout.addWidget(self.btn_pwr_pill)
+        self._pwr_layout.addWidget(self.btn_pwr_pill, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._r2.addWidget(self._temp_box)
         self._r2.addStretch(1)
@@ -189,7 +194,7 @@ class GpuWidget(BaseDesktopWidget):
         self._temp_footer_layout.addWidget(self.lbl_power_max)
 
         self._v2.addLayout(self._r2)
-        self._v2.addWidget(self.graph_temp)
+        self._v2.addWidget(self.graph_temp, 1)
         self._v2.addWidget(self._temp_footer)
         self._layout.addWidget(self._sec_temp, 1)
 
@@ -201,7 +206,7 @@ class GpuWidget(BaseDesktopWidget):
         self.lbl_vram_used = QLabel("--")
         self.lbl_vram_total = QLabel("")
         self.lbl_vram_total.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        r3.addWidget(self.lbl_pill_vram)
+        r3.addWidget(self.lbl_pill_vram, 0, Qt.AlignmentFlag.AlignVCenter)
         r3.addWidget(self.lbl_vram_used)
         r3.addStretch(1)
         r3.addWidget(self.lbl_vram_total)
@@ -210,7 +215,7 @@ class GpuWidget(BaseDesktopWidget):
         self.lbl_mem_clock.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.lbl_mem_clock.setVisible(False)
         self._v3.addLayout(r3)
-        self._v3.addWidget(self.graph_vram)
+        self._v3.addWidget(self.graph_vram, 1)
         self._v3.addWidget(self.lbl_mem_clock)
         self._layout.addWidget(self._sec_vram, 1)
 
@@ -275,6 +280,8 @@ class GpuWidget(BaseDesktopWidget):
         self.lbl_title.setStyleSheet(f"color: {self.config.title_color};")
         self.style_gear_button(self.btn_settings)
 
+        self.lbl_throttle.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.lbl_throttle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_throttle.setFont(self.make_font(7.5, bold=True))
         self.lbl_throttle.setStyleSheet(
             f"color: #FFFFFF; background-color: {self.config.temp_color}; border-radius: {self.sc(3)}px; padding: 1px {self.sc(4)}px;"

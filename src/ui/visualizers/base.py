@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QSizePolicy, QWidget
 
 
 class BaseVisualizerWidget(QWidget):
@@ -27,6 +27,7 @@ class BaseVisualizerWidget(QWidget):
         self._muted_color = QColor(muted_color)
         self._ui_scale = 1.0
         self.setMinimumHeight(34)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
     def set_colors(
         self,

@@ -4,6 +4,12 @@ Alle relevanten Änderungen an diesem Projekt werden in dieser Datei dokumentier
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.3.2] - 2026-12-22
+### Fixed
+- **Kompakte Pill-Höhen & vertikales Graph-Stretching (`src/ui/gpu_widget.py`, `src/ui/cpu_widget.py`, `src/ui/storage_widget.py`, `src/ui/graph_canvas.py`, `src/ui/visualizers/base.py`):**
+  - Alle `QLabel`-Pills (`GPU`, `TEMP`, `VRAM`, `CPU`, `RAM`, `PAGEFAULTS`, `READ`, Header-Temperatur-/Throttle-Pill sowie Laufwerks-Pills) nutzen jetzt `QSizePolicy(Fixed, Fixed)` und `AlignCenter`/`AlignVCenter`, sodass sie sich nicht mehr vertikal auf die Zeilenhöhe aufblähen und exakt zu `POWER`/`WRITE` passen.
+  - Graphen (`MiniLiveGraphWidget`), Visualizer (`BaseVisualizerWidget`) und ihre `QStackedWidget`-Container nutzen jetzt `Expanding`-SizePolicy und Stretch-Faktor `1`, damit zusätzlicher vertikaler Platz vollständig in die Graphen fließt.
+
 ## [1.3.1] - 2026-12-21
 ### Fixed
 - **Live-Wiederherstellung nach NVIDIA-Treiber-Update (`src/sensors/nvidia_provider.py`, `src/sensors/manager.py`, `src/sensors/base.py`):**

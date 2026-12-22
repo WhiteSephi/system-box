@@ -78,6 +78,7 @@ def test_widgets_update_scaling_and_compact_mode() -> None:
     assert not cpu.lbl_temp_pill.isVisibleTo(cpu)
 
     clock.close()
+
     gpu.close()
     cpu.close()
 
@@ -93,6 +94,7 @@ def test_widget_edge_snapping() -> None:
         assert snapped.x() == avail.x()
         assert snapped.y() == avail.y()
     clock.close()
+
 
 
 def test_graph_dynamic_min_ceiling() -> None:
@@ -185,6 +187,7 @@ def test_widget_extreme_sizes_no_overlap_or_clipping() -> None:
     gpu.close()
     cpu.close()
     clock.close()
+
 
 
 def test_gpu_temp_warning_badge() -> None:
@@ -399,3 +402,73 @@ def test_x11_skip_taskbar_on_linux() -> None:
             mock_run.assert_not_called()
 
     clock.close()
+
+
+def test_pill_heights_stay_compact_when_widgets_resized_tall() -> None:
+    from PySide6.QtCore import QSize
+
+    app = _ensure_qapp()
+    cfg = AppConfig()
+    cfg.cpu_show_page_faults = True
+    cfg.cpu_show_disk_io = True
+
+    snap = SystemSnapshot(
+        cpu=CpuSystemSample(
+            cpu_percent=19.0,
+            cpu_max_core_percent=35.0,
+            cpu_freq_mhz=3239.0,
+            cpu_temp_c=52.0,
+            ram_used_gb=3.1,
+            ram_total_gb=11.5,
+            ram_percent=26.7,
+            page_faults_per_sec=12.0,
+            disk_read_mb_s=47.0,
+            disk_write_mb_s=0.2,
+            uptime_seconds=3600,
+        ),
+        active_gpu=GpuSample(
+            index=0,
+            name="Generic Test GPU",
+            vendor="amd",
+            available=True,
+            util_percent=0.0,
+            clock_mhz=400,
+            temp_c=40.0,
+            power_watts=26.0,
+            power_limit_watts=150.0,
+            vram_used_mb=409.6,
+            vram_total_mb=4096.0,
+        ),
+    )
+
+    gpu = GpuWidget(cfg)
+    cpu = CpuSystemWidget(cfg)
+    for w in (gpu, cpu):
+        w.show()
+        w.update_snapshot(snap)
+        w.resize(QSize(340, 560))
+    app.processEvents()
+
+    for pill in (
+        gpu.lbl_pill_gpu,
+        gpu.lbl_pill_temp,
+        gpu.lbl_pill_vram,
+        cpu.lbl_pill_cpu,
+        cpu.lbl_pill_ram,
+        cpu.lbl_pill_pf,
+        cpu.lbl_pill_read,
+        cpu.lbl_temp_pill,
+    ):
+        assert pill.height() <= pill.sizeHint().height() + 2, f"{pill.text()}: {pill.height()} > {pill.sizeHint().height() + 2}"
+
+    assert abs(gpu.lbl_pill_temp.height() - gpu.btn_pwr_pill.height()) <= 4
+    assert abs(cpu.lbl_pill_read.height() - cpu.btn_write_pill.height()) <= 4
+
+    assert gpu.graph_util.height() > gpu.graph_util.minimumHeight() + 20
+    assert gpu.graph_temp.height() > gpu.graph_temp.minimumHeight() + 20
+    assert gpu.graph_vram.height() > gpu.graph_vram.minimumHeight() + 20
+    assert cpu.stack_cpu.height() > cpu.graph_cpu.minimumHeight() + 10
+    assert cpu.stack_ram.height() > cpu.graph_ram.minimumHeight() + 10
+
+    gpu.close()
+    cpu.close()

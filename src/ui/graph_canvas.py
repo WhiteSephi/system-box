@@ -6,7 +6,7 @@ from collections import deque
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QSizePolicy, QWidget
 
 
 class MiniLiveGraphWidget(QWidget):
@@ -35,6 +35,7 @@ class MiniLiveGraphWidget(QWidget):
         self._min_ceiling = max(1.0, min_ceiling)
         self._ui_scale = 1.0
         self.setMinimumHeight(34)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
     def set_colors(self, line_color: str, grid_color: str, secondary_color: str | None = None) -> None:
         """Update primary/secondary line and grid colors."""
